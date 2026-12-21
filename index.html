@@ -3,180 +3,138 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Duck Hunt - Điện thoại làm Súng</title>
-  <!-- Thư viện PeerJS (WebRTC P2P) và tạo mã QR -->
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <title>Duck Hunt Pro - Bắn vịt bằng ngón tay + Bom nổ</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
       background: #0f172a;
       color: #f8fafc;
       overflow: hidden;
-      height: 100vh;
       width: 100vw;
+      height: 100vh;
     }
-
-    /* --- GIAO DIỆN MÁY TÍNH (HOST GAME) --- */
-    #host-view {
+    #stage {
       position: relative;
       width: 100%;
       height: 100%;
-      background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 65%, #4ade80 65%, #15803d 100%);
+      background: linear-gradient(180deg, #0284c7 0%, #bae6fd 66%, #4ade80 66%, #14532d 100%);
     }
-    canvas { display: block; width: 100%; height: 100%; }
-
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
     #hud {
       position: absolute;
-      top: 16px;
-      left: 20px;
-      right: 20px;
+      top: 14px;
+      left: 16px;
+      right: 16px;
       display: flex;
       justify-content: space-between;
+      gap: 12px;
       pointer-events: none;
-      font-weight: 700;
-      font-size: 22px;
-      text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+      z-index: 10;
     }
     .badge {
-      background: rgba(15, 23, 42, 0.7);
-      padding: 8px 16px;
+      background: rgba(15, 23, 42, 0.78);
+      padding: 8px 14px;
       border-radius: 12px;
+      font-weight: 700;
+      font-size: 18px;
       backdrop-filter: blur(4px);
     }
-
-    #qr-overlay {
+    #cam-preview-wrap {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      width: 210px;
+      aspect-ratio: 4 / 3;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: #020617;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+    #inputVideo { display: none; }
+    #camCanvas {
+      width: 100%;
+      height: 100%;
+      transform: scaleX(-1);
+      display: block;
+    }
+    #start-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.9);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 16px;
+      padding: 24px;
+      text-align: center;
       z-index: 20;
     }
-    #qrcode {
-      background: #fff;
-      padding: 16px;
-      border-radius: 16px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    }
-    #status-text { color: #38bdf8; font-size: 16px; font-weight: 600; }
-
-    /* --- GIAO DIỆN ĐIỆN THOẠI (CONTROLLER / SÚNG) --- */
-    #gun-view {
-      display: none;
-      flex-direction: column;
-      height: 100vh;
-      width: 100vw;
-      background: #0f172a;
-      padding: 16px;
-      gap: 14px;
-    }
-    .gun-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 14px;
-      color: #94a3b8;
-    }
-    #conn-status {
-      padding: 4px 10px;
-      border-radius: 99px;
-      background: #334155;
-      color: #fbbf24;
-      font-weight: 600;
-    }
-    #conn-status.ok { background: #14532d; color: #4ade80; }
-
-    #btn-trigger {
-      flex: 1;
+    #btn-start {
+      padding: 14px 28px;
       border: none;
-      border-radius: 28px;
-      background: radial-gradient(circle at center, #ef4444, #991b1b);
-      color: white;
-      font-size: 36px;
-      font-weight: 900;
-      letter-spacing: 2px;
-      box-shadow: 0 12px 0 #450a0a, 0 20px 40px rgba(239, 68, 68, 0.3);
-      active: scale(0.97);
-      touch-action: manipulation;
+      border-radius: 14px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 20px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 0 #7f1d1d;
     }
-    #btn-trigger:active {
-      transform: translateY(8px);
-      box-shadow: 0 4px 0 #450a0a;
-    }
-
-    #btn-calibrate {
-      height: 64px;
-      border: 2px solid #38bdf8;
-      border-radius: 16px;
-      background: #1e293b;
-      color: #38bdf8;
-      font-size: 18px;
-      font-weight: 700;
-      touch-action: manipulation;
-    }
-    #debug-angles {
-      text-align: center;
-      font-family: monospace;
-      font-size: 12px;
-      color: #64748b;
-    }
+    #btn-start:active { transform: translateY(4px); box-shadow: 0 4px 0 #7f1d1d; }
+    #status { color: #38bdf8; font-size: 15px; min-height: 22px; }
+    .guide { color: #cbd5e1; font-size: 15px; line-height: 1.6; max-width: 560px; }
   </style>
 </head>
 <body>
-
-  <!-- MÀN HÌNH MÁY TÍNH -->
-  <div id="host-view">
+  <div id="stage">
     <canvas id="gameCanvas"></canvas>
+
     <div id="hud">
-      <div class="badge">🎯 Điểm: <span id="score">0</span></div>
-      <div class="badge">🦆 Đã hạ: <span id="hits">0</span> | Đạn: <span id="ammo">∞</span></div>
+      <div class="badge">🎯 Điểm: <span id="score">0</span> | 🔥 Combo: <span id="combo">0</span></div>
+      <div class="badge">🦆 Hạ: <span id="hits">0</span> | 💣 Trạng thái: <span id="hand-state">Chờ</span></div>
     </div>
 
-    <div id="qr-overlay">
-      <h1 style="font-size: 28px;">🦆 BẮN VỊT - DÙNG ĐIỆN THOẠI LÀM SÚNG</h1>
-      <p style="color: #cbd5e1;">Mở camera Android quét mã QR bên dưới để kết nối</p>
-      <div id="qrcode"></div>
-      <div id="status-text">Đang tạo phòng kết nối...</div>
-      <p style="font-size: 13px; color: #94a3b8;">(Hoặc có thể click chuột trực tiếp lên màn hình để test)</p>
+    <div id="cam-preview-wrap">
+      <video id="inputVideo" playsinline autoplay muted></video>
+      <canvas id="camCanvas"></canvas>
+    </div>
+
+    <div id="start-overlay">
+      <h1 style="font-size: 30px;">🖐️ BẮN VỊT &amp; BOM NỔ</h1>
+      <p class="guide">
+        Giơ <b>ngón trỏ</b> để lia hồng tâm, <b>chụm ngón trỏ + cái</b> để bắn.<br />
+        • Bắn trúng <b>Vịt Vàng</b> (+300), <b>Vịt Khổng Lồ</b> (2 phát, +250).<br />
+        • Bắn trúng <b>Bom 💣</b> để nổ sóng xung kích quét sạch đàn vịt!
+      </p>
+      <button id="btn-start">BẬT CAMERA &amp; CHƠI</button>
+      <div id="status">Có thể click chuột trực tiếp để test nhanh</div>
     </div>
   </div>
 
-  <!-- MÀN HÌNH ĐIỆN THOẠI (SÚNG) -->
-  <div id="gun-view">
-    <div class="gun-header">
-      <span>CHẾ ĐỘ SÚNG (ANDROID)</span>
-      <span id="conn-status">Đang kết nối...</span>
-    </div>
-    <button id="btn-trigger">BÓP CÒ 🔥</button>
-    <button id="btn-calibrate">🎯 LẤY TÂM (Chĩa giữa màn hình rồi bấm)</button>
-    <div id="debug-angles">Alpha: 0° | Beta: 0°</div>
-  </div>
-
-<script>
-  const urlParams = new URLSearchParams(window.location.search);
-  const hostIdParam = urlParams.get('host');
-
-  if (hostIdParam) {
-    initControllerMode(hostIdParam);
-  } else {
-    initHostGameMode();
-  }
-
-  /* =====================================================================
-     PHẦN 1: CHẾ ĐỘ MÁY TÍNH (HOST GAME)
-     ===================================================================== */
-  function initHostGameMode() {
+  <script>
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
-    const qrOverlay = document.getElementById('qr-overlay');
-    const statusText = document.getElementById('status-text');
+    const videoEl = document.getElementById('inputVideo');
+    const camCanvas = document.getElementById('camCanvas');
+    const camCtx = camCanvas.getContext('2d');
+
+    const overlay = document.getElementById('start-overlay');
+    const btnStart = document.getElementById('btn-start');
+    const statusEl = document.getElementById('status');
     const scoreEl = document.getElementById('score');
+    const comboEl = document.getElementById('combo');
     const hitsEl = document.getElementById('hits');
+    const handStateEl = document.getElementById('hand-state');
 
     let width = canvas.width = window.innerWidth;
     let height = canvas.height = window.innerHeight;
@@ -185,31 +143,42 @@
       height = canvas.height = window.innerHeight;
     });
 
-    // Trạng thái Game
     let score = 0;
     let hits = 0;
-    let ducks = [];
-    let effects = []; // Hiệu ứng nổ/chữ
+    let combo = 0;
+    let lastKillTime = 0;
 
-    // Tọa độ hồng tâm (mục tiêu & làm mượt Lerp)
+    let ducks = [];
+    let bombs = [];
+    let particles = []; // Lông vũ, lửa, khói
+    let shockwaves = []; // Sóng xung kích khi nổ bom
+    let texts = [];
+
+    let muzzleFlash = 0;
+    let screenShake = 0;
+
     let targetX = width / 2, targetY = height / 2;
     let aimX = width / 2, aimY = height / 2;
+    let pinchActive = false;
+    let lastShotAt = 0;
+    const SHOT_COOLDOWN_MS = 220;
+    const PINCH_THRESHOLD = 0.055;
 
-    // Âm thanh súng & vịt bằng Web Audio API (không cần file mp3)
+    // Âm thanh Web Audio
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function playShotSound() {
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(180, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.12);
-      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+      osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(45, audioCtx.currentTime + 0.11);
+      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.11);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
       osc.start();
-      osc.stop(audioCtx.currentTime + 0.12);
+      osc.stop(audioCtx.currentTime + 0.11);
     }
 
     function playHitSound() {
@@ -217,158 +186,406 @@
       const gain = audioCtx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(520, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(980, audioCtx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+      osc.frequency.exponentialRampToValueAtTime(1080, audioCtx.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.14);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
       osc.start();
-      osc.stop(audioCtx.currentTime + 0.15);
+      osc.stop(audioCtx.currentTime + 0.14);
     }
 
-    // Tạo vịt mới
+    function playExplosionSound() {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(18, audioCtx.currentTime + 0.45);
+      gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.45);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.45);
+    }
+
+    // Tạo hiệu ứng lông vũ / tia lửa nổ
+    function spawnParticles(x, y, color, count, speedScale = 1, isFeather = false) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (2 + Math.random() * 6) * speedScale;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - (isFeather ? 2 : 0),
+          size: isFeather ? 5 + Math.random() * 5 : 4 + Math.random() * 6,
+          color,
+          life: 1,
+          decay: isFeather ? 0.018 + Math.random() * 0.015 : 0.03 + Math.random() * 0.02,
+          gravity: isFeather ? 0.08 : 0.22,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25,
+          isFeather
+        });
+      }
+    }
+
+    // Sinh nhiều loại vịt
     function spawnDuck() {
       const fromLeft = Math.random() > 0.5;
-      const speed = 2.5 + Math.random() * 3.5;
+      const roll = Math.random();
+      let type = 'normal';
+      let speed = 2.6 + Math.random() * 2.5;
+      let radius = 34;
+      let hp = 1;
+      let points = 100;
+      let color = Math.random() > 0.5 ? '#f59e0b' : '#10b981';
+
+      if (roll > 0.84) {
+        type = 'gold';
+        speed = 5.4 + Math.random() * 2.2;
+        radius = 28;
+        points = 300;
+        color = '#facc15';
+      } else if (roll > 0.66) {
+        type = 'giant';
+        speed = 1.9 + Math.random() * 1.4;
+        radius = 48;
+        hp = 2;
+        points = 250;
+        color = '#6366f1';
+      }
+
       ducks.push({
-        x: fromLeft ? -50 : width + 50,
-        y: 80 + Math.random() * (height * 0.5),
+        type, hp, maxHp: hp, points,
+        x: fromLeft ? -60 : width + 60,
+        y: 85 + Math.random() * (height * 0.48),
         vx: fromLeft ? speed : -speed,
-        vy: (Math.random() - 0.5) * 1.5,
-        radius: 34,
+        vy: (Math.random() - 0.5) * 1.6,
+        radius,
         wingPhase: Math.random() * Math.PI * 2,
         dead: false,
-        color: Math.random() > 0.3 ? '#f59e0b' : '#10b981'
+        deathMode: 'spin', // 'spin' | 'explode' | 'charred'
+        rot: 0,
+        color
       });
     }
+
+    // Sinh bom bay
+    function spawnBomb() {
+      const fromLeft = Math.random() > 0.5;
+      bombs.push({
+        x: fromLeft ? -40 : width + 40,
+        y: 120 + Math.random() * (height * 0.42),
+        vx: fromLeft ? 2.4 + Math.random() * 1.8 : -(2.4 + Math.random() * 1.8),
+        vy: (Math.random() - 0.5) * 1.4,
+        radius: 28,
+        pulse: 0
+      });
+    }
+
     setInterval(() => {
-      if (ducks.length < 5) spawnDuck();
-    }, 1200);
+      if (ducks.length < 9) spawnDuck();
+    }, 850);
 
-    // Xử lý bắn
-    function fireAt(x, y) {
-      playShotSound();
-      let hitAny = false;
+    setInterval(() => {
+      if (bombs.length < 2 && Math.random() > 0.25) spawnBomb();
+    }, 3600);
 
-      // Hiệu ứng tia lửa tại tâm bắn
-      effects.push({ x, y, life: 1, text: '💥', size: 30 });
+    function killDuck(d, mode = null) {
+      if (d.dead) return;
+      d.dead = true;
+      d.hp = 0;
 
+      const now = performance.now();
+      if (now - lastKillTime < 1500) {
+        combo += 1;
+      } else {
+        combo = 1;
+      }
+      lastKillTime = now;
+
+      const gained = d.points + Math.max(0, combo - 1) * 25;
+      score += gained;
+      hits += 1;
+      scoreEl.textContent = score;
+      hitsEl.textContent = hits;
+      comboEl.textContent = combo;
+
+      // Chọn kiểu chết ngẫu nhiên nếu không chỉ định
+      const chosen = mode || (Math.random() > 0.45 ? 'spin' : 'explode');
+      d.deathMode = chosen;
+
+      if (chosen === 'explode') {
+        spawnParticles(d.x, d.y, d.color, 18, 1.3, true);
+        spawnParticles(d.x, d.y, '#fef08a', 14, 1.1, false);
+        spawnParticles(d.x, d.y, '#ef4444', 10, 0.9, false);
+        texts.push({ x: d.x, y: d.y, life: 1.2, text: `💥 +${gained}`, size: 30, color: '#fde047' });
+        d.gone = true; // Nổ tan xác
+      } else if (chosen === 'charred') {
+        d.color = '#1e293b';
+        d.vy = -5.5;
+        spawnParticles(d.x, d.y, '#475569', 14, 1.0, false);
+        spawnParticles(d.x, d.y, '#f97316', 10, 1.2, false);
+        texts.push({ x: d.x, y: d.y - 16, life: 1.3, text: `🔥 +${gained}`, size: 28, color: '#fb923c' });
+      } else {
+        d.vy = -5;
+        spawnParticles(d.x, d.y, '#fef3c7', 10, 0.9, true);
+        texts.push({ x: d.x, y: d.y - 16, life: 1.1, text: `+${gained}`, size: 26, color: '#fde047' });
+      }
+      playHitSound();
+    }
+
+    function triggerBombExplosion(bx, by) {
+      playExplosionSound();
+      screenShake = 20;
+      muzzleFlash = 1;
+      const blastRadius = 290;
+
+      shockwaves.push({ x: bx, y: by, r: 15, maxR: blastRadius, life: 1 });
+      spawnParticles(bx, by, '#ef4444', 32, 1.8, false);
+      spawnParticles(bx, by, '#facc15', 26, 1.5, false);
+      spawnParticles(bx, by, '#1e293b', 22, 1.2, false);
+      texts.push({ x: bx, y: by - 20, life: 1.4, text: 'BOOOOM!!', size: 42, color: '#fef08a' });
+
+      // Quét sạch vịt trong bán kính nổ
       for (let i = ducks.length - 1; i >= 0; i--) {
         const d = ducks[i];
-        if (!d.dead) {
-          const dist = Math.hypot(x - d.x, y - d.y);
-          if (dist < d.radius + 22) { // Vùng trúng đạn hơi rộng cho dễ chơi
-            d.dead = true;
-            d.vy = -4;
-            score += 100;
-            hits += 1;
-            scoreEl.textContent = score;
-            hitsEl.textContent = hits;
-            hitAny = true;
-            playHitSound();
-            effects.push({ x: d.x, y: d.y - 20, life: 1.2, text: '+100', size: 28, color: '#fde047' });
-            break;
-          }
+        if (!d.dead && Math.hypot(bx - d.x, by - d.y) <= blastRadius) {
+          killDuck(d, Math.random() > 0.5 ? 'charred' : 'explode');
         }
-      }
-      if (!hitAny && conn && conn.open) {
-        conn.send({ event: 'MISS' });
       }
     }
 
-    // Cho phép test bằng chuột trên máy tính
-    canvas.addEventListener('mousemove', (e) => {
-      targetX = e.clientX;
-      targetY = e.clientY;
-    });
+    function fireAt(x, y) {
+      const now = performance.now();
+      if (now - lastShotAt < SHOT_COOLDOWN_MS) return;
+      lastShotAt = now;
+      muzzleFlash = 0.7;
+      screenShake = Math.max(screenShake, 5);
+      playShotSound();
+
+      texts.push({ x, y, life: 0.7, text: '💥', size: 28, color: '#fff' });
+
+      // Ưu tiên kiểm tra bắn trúng bom trước
+      for (let i = bombs.length - 1; i >= 0; i--) {
+        const b = bombs[i];
+        if (Math.hypot(x - b.x, y - b.y) < b.radius + 26) {
+          bombs.splice(i, 1);
+          triggerBombExplosion(b.x, b.y);
+          return;
+        }
+      }
+
+      // Kiểm tra bắn trúng vịt
+      for (let i = ducks.length - 1; i >= 0; i--) {
+        const d = ducks[i];
+        if (!d.dead && Math.hypot(x - d.x, y - d.y) < d.radius + 26) {
+          d.hp -= 1;
+          if (d.hp <= 0) {
+            killDuck(d);
+          } else {
+            // Vịt khổng lồ mất 1 máu
+            spawnParticles(d.x, d.y, '#c7d2fe', 8, 0.8, true);
+            texts.push({ x: d.x, y: d.y - 24, life: 0.9, text: 'THẤM! (1 HP)', size: 22, color: '#a5b4fc' });
+            playHitSound();
+          }
+          break;
+        }
+      }
+    }
+
+    canvas.addEventListener('mousemove', (e) => { targetX = e.clientX; targetY = e.clientY; });
     canvas.addEventListener('mousedown', (e) => {
+      targetX = e.clientX; targetY = e.clientY;
       fireAt(e.clientX, e.clientY);
     });
-
-    // --- KẾT NỐI PEERJS & MÃ QR ---
-    const peer = new Peer();
-    let conn = null;
-
-    peer.on('open', (id) => {
-      const controllerUrl = `${window.location.origin}${window.location.pathname}?host=${id}`;
-      new QRCode(document.getElementById('qrcode'), {
-        text: controllerUrl,
-        width: 220,
-        height: 220
-      });
-      statusText.textContent = 'Sẵn sàng! Hãy quét mã QR bằng điện thoại Android';
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') triggerBombExplosion(aimX, aimY);
     });
 
-    peer.on('connection', (connection) => {
-      conn = connection;
-      statusText.textContent = '✅ Đã kết nối điện thoại! Đang vào game...';
-      setTimeout(() => {
-        qrOverlay.style.display = 'none';
-      }, 600);
+    function drawPreview(results) {
+      camCanvas.width = 320;
+      camCanvas.height = 240;
+      camCtx.clearRect(0, 0, camCanvas.width, camCanvas.height);
+      if (results.image) camCtx.drawImage(results.image, 0, 0, 320, 240);
+      const lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
+      if (!lm) return;
 
-      conn.on('data', (data) => {
-        if (data.type === 'AIM') {
-          // Ánh xạ góc lệch [-30, +30] ngang và [-20, +20] dọc sang màn hình
-          const normX = 0.5 - (data.dx / 60); // Quay trái -> X giảm
-          const normY = 0.5 - (data.dy / 40); // Nâng lên -> Y giảm
-          targetX = Math.max(0, Math.min(width, normX * width));
-          targetY = Math.max(0, Math.min(height, normY * height));
-        } else if (data.type === 'SHOOT') {
-          fireAt(aimX, aimY);
+      const thumb = lm[4], index = lm[8];
+      camCtx.strokeStyle = pinchActive ? '#ef4444' : '#38bdf8';
+      camCtx.lineWidth = 3;
+      camCtx.beginPath();
+      camCtx.moveTo(thumb.x * 320, thumb.y * 240);
+      camCtx.lineTo(index.x * 320, index.y * 240);
+      camCtx.stroke();
+
+      camCtx.fillStyle = '#fde047';
+      camCtx.beginPath();
+      camCtx.arc(index.x * 320, index.y * 240, 7, 0, Math.PI * 2);
+      camCtx.fill();
+    }
+
+    async function startCamera() {
+      btnStart.disabled = true;
+      statusEl.textContent = 'Đang khởi tạo MediaPipe Hands...';
+
+      const hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+      });
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 0,
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.6
+      });
+
+      hands.onResults((results) => {
+        const lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
+        if (!lm) {
+          pinchActive = false;
+          handStateEl.textContent = 'Không thấy tay';
+          drawPreview(results);
+          return;
         }
+        const thumb = lm[4], index = lm[8];
+        const mappedX = (1 - index.x) * width;
+        const mappedY = index.y * height;
+
+        targetX = Math.max(0, Math.min(width, (mappedX - width * 0.5) * 1.2 + width * 0.5));
+        targetY = Math.max(0, Math.min(height, (mappedY - height * 0.5) * 1.2 + height * 0.5));
+
+        const isPinching = Math.hypot(thumb.x - index.x, thumb.y - index.y) < PINCH_THRESHOLD;
+        if (isPinching && !pinchActive) fireAt(aimX, aimY);
+        pinchActive = isPinching;
+        handStateEl.textContent = isPinching ? '🔥 BÓP CÒ' : '🎯 Ngắm';
+
+        drawPreview(results);
       });
 
-      conn.on('close', () => {
-        qrOverlay.style.display = 'flex';
-        statusText.textContent = 'Mất kết nối điện thoại. Vui lòng quét lại!';
-      });
-    });
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 320, height: 240, facingMode: 'user' },
+          audio: false
+        });
+        videoEl.srcObject = stream;
+        await videoEl.play();
+        const camera = new Camera(videoEl, {
+          onFrame: async () => { await hands.send({ image: videoEl }); },
+          width: 320, height: 240
+        });
+        await camera.start();
+        overlay.style.display = 'none';
+      } catch (err) {
+        btnStart.disabled = false;
+        statusEl.textContent = `Lỗi camera: ${err.message || err}`;
+      }
+    }
 
-    // Vòng lặp vẽ game
+    btnStart.addEventListener('click', startCamera);
+
     function loop() {
-      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      if (screenShake > 0.5) {
+        const sx = (Math.random() - 0.5) * screenShake;
+        const sy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(sx, sy);
+        screenShake *= 0.85;
+      } else {
+        screenShake = 0;
+      }
 
-      // Làm mượt hồng tâm (Low-pass filter / Lerp)
-      aimX += (targetX - aimX) * 0.3;
-      aimY += (targetY - aimY) * 0.3;
+      ctx.clearRect(-30, -30, width + 60, height + 60);
 
-      // Vẽ vịt
+      aimX += (targetX - aimX) * 0.35;
+      aimY += (targetY - aimY) * 0.35;
+
+      if (muzzleFlash > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${muzzleFlash * 0.2})`;
+        ctx.fillRect(0, 0, width, height);
+        muzzleFlash = Math.max(0, muzzleFlash - 0.14);
+      }
+
+      // Sóng xung kích bom
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.r += (sw.maxR - sw.r) * 0.16;
+        sw.life -= 0.04;
+        if (sw.life <= 0) { shockwaves.splice(i, 1); continue; }
+        ctx.save();
+        ctx.strokeStyle = `rgba(254, 240, 138, ${sw.life})`;
+        ctx.lineWidth = 10 * sw.life;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Vẽ Bom bay
+      for (let i = bombs.length - 1; i >= 0; i--) {
+        const b = bombs[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.pulse += 0.18;
+        if (b.y < 70 || b.y > height * 0.58) b.vy *= -1;
+        if (b.x < -80 || b.x > width + 80) { bombs.splice(i, 1); continue; }
+
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        const sc = 1 + Math.sin(b.pulse) * 0.08;
+        ctx.scale(sc, sc);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.font = '32px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('💣', 0, 2);
+        ctx.restore();
+      }
+
+      // Vẽ Vịt
       for (let i = ducks.length - 1; i >= 0; i--) {
         const d = ducks[i];
+        if (d.gone) { ducks.splice(i, 1); continue; }
+
         if (!d.dead) {
           d.x += d.vx;
           d.y += d.vy;
-          d.wingPhase += 0.25;
-          if (d.y < 50 || d.y > height * 0.58) d.vy *= -1;
+          d.wingPhase += 0.28;
+          if (d.y < 55 || d.y > height * 0.58) d.vy *= -1;
         } else {
-          d.vy += 0.45; // Rơi tự do
+          d.vy += 0.48;
           d.y += d.vy;
+          d.rot += d.deathMode === 'spin' ? 0.35 : 0.15;
         }
-
-        // Xóa vịt ra khỏi màn hình
-        if (d.x < -100 || d.x > width + 100 || d.y > height + 80) {
+        if (d.x < -120 || d.x > width + 120 || d.y > height + 100) {
           ducks.splice(i, 1);
           continue;
         }
 
+        const scale = d.type === 'giant' ? 1.4 : (d.type === 'gold' ? 0.88 : 1);
         ctx.save();
         ctx.translate(d.x, d.y);
-        if (d.vx < 0) ctx.scale(-1, 1);
-        if (d.dead) ctx.rotate(Math.PI / 2);
+        if (d.vx < 0 && !d.dead) ctx.scale(-scale, scale);
+        else ctx.scale(scale, scale);
+        if (d.dead) ctx.rotate(d.rot);
 
-        // Thân vịt
         ctx.fillStyle = d.color;
         ctx.beginPath();
         ctx.ellipse(0, 0, 28, 18, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Đầu vịt
-        ctx.fillStyle = '#166534';
+        ctx.fillStyle = d.deathMode === 'charred' ? '#0f172a' : '#166534';
         ctx.beginPath();
         ctx.arc(22, -12, 13, 0, Math.PI * 2);
         ctx.fill();
 
-        // Mỏ vịt
         ctx.fillStyle = '#facc15';
         ctx.beginPath();
         ctx.moveTo(32, -14);
@@ -377,151 +594,79 @@
         ctx.closePath();
         ctx.fill();
 
-        // Mắt
-        ctx.fillStyle = '#fff';
-        ctx.beginPath();
-        ctx.arc(26, -15, 3, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Cánh vẫy
-        const wingY = Math.sin(d.wingPhase) * 18;
-        ctx.fillStyle = '#fef3c7';
+        const wingY = d.dead ? 6 : Math.sin(d.wingPhase) * 18;
+        ctx.fillStyle = d.deathMode === 'charred' ? '#334155' : '#fef3c7';
         ctx.beginPath();
         ctx.moveTo(-8, -2);
         ctx.lineTo(-2, -10 - wingY);
         ctx.lineTo(10, -2);
         ctx.closePath();
         ctx.fill();
-
         ctx.restore();
       }
 
-      // Vẽ hiệu ứng điểm / nổ
-      for (let i = effects.length - 1; i >= 0; i--) {
-        const ef = effects[i];
-        ef.life -= 0.04;
-        ef.y -= 1;
-        if (ef.life <= 0) { effects.splice(i, 1); continue; }
+      // Vẽ hạt (lông vũ, tia lửa, khói)
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.rot += p.vrot;
+        p.life -= p.decay;
+        if (p.life <= 0) { particles.splice(i, 1); continue; }
         ctx.save();
-        ctx.globalAlpha = Math.max(0, ef.life);
-        ctx.font = `bold ${ef.size}px system-ui`;
-        ctx.fillStyle = ef.color || '#fff';
-        ctx.textAlign = 'center';
-        ctx.fillText(ef.text, ef.x, ef.y);
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.isFeather) {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size * 1.4, p.size * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
-      // Vẽ hồng tâm
+      // Chữ điểm / nổ
+      for (let i = texts.length - 1; i >= 0; i--) {
+        const t = texts[i];
+        t.life -= 0.03;
+        t.y -= 1.2;
+        if (t.life <= 0) { texts.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, t.life);
+        ctx.font = `bold ${t.size}px system-ui`;
+        ctx.fillStyle = t.color;
+        ctx.textAlign = 'center';
+        ctx.fillText(t.text, t.x, t.y);
+        ctx.restore();
+      }
+
+      // Hồng tâm
       ctx.save();
       ctx.translate(aimX, aimY);
-      ctx.strokeStyle = '#ef4444';
+      const r = pinchActive ? 15 : 24;
+      ctx.strokeStyle = pinchActive ? '#fde047' : '#ef4444';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-30, 0); ctx.lineTo(-10, 0);
-      ctx.moveTo(10, 0); ctx.lineTo(30, 0);
-      ctx.moveTo(0, -30); ctx.lineTo(0, -10);
-      ctx.moveTo(0, 10); ctx.lineTo(0, 30);
+      ctx.moveTo(-r - 10, 0); ctx.lineTo(-8, 0);
+      ctx.moveTo(8, 0); ctx.lineTo(r + 10, 0);
+      ctx.moveTo(0, -r - 10); ctx.lineTo(0, -8);
+      ctx.moveTo(0, 8); ctx.lineTo(0, r + 10);
       ctx.stroke();
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(0, 0, 3, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
 
+      ctx.restore();
       requestAnimationFrame(loop);
     }
     loop();
-  }
-
-  /* =====================================================================
-     PHẦN 2: CHẾ ĐỘ ĐIỆN THOẠI ANDROID (SÚNG)
-     ===================================================================== */
-  function initControllerMode(hostId) {
-    document.getElementById('host-view').style.display = 'none';
-    document.getElementById('gun-view').style.display = 'flex';
-
-    const connStatus = document.getElementById('conn-status');
-    const btnTrigger = document.getElementById('btn-trigger');
-    const btnCalibrate = document.getElementById('btn-calibrate');
-    const debugEl = document.getElementById('debug-angles');
-
-    let alpha = 0, beta = 0;
-    let baseAlpha = 0, baseBeta = 0;
-    let calibrated = false;
-
-    const peer = new Peer();
-    let conn = null;
-
-    peer.on('open', () => {
-      conn = peer.connect(hostId);
-      conn.on('open', () => {
-        connStatus.textContent = 'Đã kết nối ✓';
-        connStatus.classList.add('ok');
-        if (navigator.vibrate) navigator.vibrate([50, 50, 100]);
-      });
-      conn.on('close', () => {
-        connStatus.textContent = 'Mất kết nối';
-        connStatus.classList.remove('ok');
-      });
-    });
-
-    // Hàm tính độ lệch góc ngắn nhất (xử lý qua mốc 0° / 360°)
-    function angleDiff(curr, base) {
-      let d = curr - base;
-      while (d > 180) d -= 360;
-      while (d < -180) d += 360;
-      return d;
-    }
-
-    // Lắng nghe cảm biến xoay trên Android
-    window.addEventListener('deviceorientation', (e) => {
-      if (e.alpha === null || e.beta === null) return;
-      alpha = e.alpha;
-      beta = e.beta;
-
-      // Tự động lấy tâm lần đầu tiên khi có dữ liệu
-      if (!calibrated) {
-        baseAlpha = alpha;
-        baseBeta = beta;
-        calibrated = true;
-      }
-
-      const dx = angleDiff(alpha, baseAlpha);
-      const dy = angleDiff(beta, baseBeta);
-
-      debugEl.textContent = `Lệch ngang: ${dx.toFixed(1)}° | Lệch dọc: ${dy.toFixed(1)}°`;
-
-      if (conn && conn.open) {
-        conn.send({ type: 'AIM', dx, dy });
-      }
-    });
-
-    // Nút lấy lại tâm
-    btnCalibrate.addEventListener('click', () => {
-      baseAlpha = alpha;
-      baseBeta = beta;
-      if (navigator.vibrate) navigator.vibrate(40);
-    });
-
-    // Nút bóp cò (dùng touchstart cho độ trễ bằng 0)
-    btnTrigger.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      if (navigator.vibrate) navigator.vibrate(60);
-      if (conn && conn.open) {
-        conn.send({ type: 'SHOOT' });
-      }
-    });
-    // Dự phòng click nếu test trên trình duyệt
-    btnTrigger.addEventListener('click', () => {
-      if (conn && conn.open) {
-        conn.send({ type: 'SHOOT' });
-      }
-    });
-  }
-</script>
+  </script>
 </body>
 </html>
-e
