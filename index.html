@@ -2,671 +2,1042 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Duck Hunt Pro - Bắn vịt bằng ngón tay + Bom nổ</title>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GMA • Bảng Thông Báo (Trello Kanban)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    :root {
+      --board-bg: #519839;
+      --topbar-bg: rgba(0, 0, 0, 0.22);
+      --subbar-bg: rgba(0, 0, 0, 0.12);
+    }
+    html, body {
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      overflow: hidden;
-      width: 100vw;
-      height: 100vh;
+      background-color: var(--board-bg);
+      transition: background-color 0.25s ease;
     }
-    #stage {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      background: linear-gradient(180deg, #0284c7 0%, #bae6fd 66%, #4ade80 66%, #14532d 100%);
+    .trello-scroll::-webkit-scrollbar { height: 10px; width: 8px; }
+    .trello-scroll::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.12); border-radius: 6px; }
+    .trello-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.35); border-radius: 6px; }
+    .trello-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.55); }
+    .col-scroll::-webkit-scrollbar { width: 6px; }
+    .col-scroll::-webkit-scrollbar-track { background: transparent; }
+    .col-scroll::-webkit-scrollbar-thumb { background: rgba(9, 30, 66, 0.18); border-radius: 9999px; }
+    .trello-card {
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 1px 1px rgba(9, 30, 66, 0.22), 0 0 1px rgba(9, 30, 66, 0.31);
+      transition: background-color 0.12s ease, box-shadow 0.12s ease;
     }
-    canvas#gameCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
+    .trello-card:hover {
+      background: #f4f5f7;
+      box-shadow: 0 2px 4px rgba(9, 30, 66, 0.22), 0 0 1px rgba(9, 30, 66, 0.35);
     }
-    #hud {
-      position: absolute;
-      top: 14px;
-      left: 16px;
-      right: 16px;
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      pointer-events: none;
-      z-index: 10;
+    .trello-card.selected {
+      outline: 2px solid #0079BF;
+      background: #f0f7ff;
     }
-    .badge {
-      background: rgba(15, 23, 42, 0.78);
-      padding: 8px 14px;
-      border-radius: 12px;
-      font-weight: 700;
-      font-size: 18px;
-      backdrop-filter: blur(4px);
+    .trello-card.dragging { opacity: 0.55; transform: rotate(2deg); }
+    .trello-list {
+      background: #ebecf0;
+      border-radius: 10px;
+      width: 280px;
+      min-width: 280px;
+      max-height: calc(100vh - 134px);
     }
-    #cam-preview-wrap {
-      position: absolute;
-      right: 16px;
-      bottom: 16px;
-      width: 210px;
-      aspect-ratio: 4 / 3;
-      border-radius: 14px;
-      overflow: hidden;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-      background: #020617;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
-      z-index: 10;
+    .trello-list.drag-over {
+      background: #dfe1e6;
+      outline: 2px dashed rgba(9, 30, 66, 0.35);
+      outline-offset: -3px;
     }
-    #inputVideo { display: none; }
-    #camCanvas {
-      width: 100%;
-      height: 100%;
-      transform: scaleX(-1);
-      display: block;
+    .trello-btn {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      transition: background-color 0.15s ease;
     }
-    #start-overlay {
-      position: absolute;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.9);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      padding: 24px;
-      text-align: center;
-      z-index: 20;
-    }
-    #btn-start {
-      padding: 14px 28px;
-      border: none;
-      border-radius: 14px;
-      background: #ef4444;
-      color: #fff;
-      font-size: 20px;
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: 0 8px 0 #7f1d1d;
-    }
-    #btn-start:active { transform: translateY(4px); box-shadow: 0 4px 0 #7f1d1d; }
-    #status { color: #38bdf8; font-size: 15px; min-height: 22px; }
-    .guide { color: #cbd5e1; font-size: 15px; line-height: 1.6; max-width: 560px; }
+    .trello-btn:hover { background: rgba(255, 255, 255, 0.32); }
+    .trello-btn.active { background: rgba(255, 255, 255, 0.92); color: #172b4d; }
   </style>
 </head>
-<body>
-  <div id="stage">
-    <canvas id="gameCanvas"></canvas>
+<body class="flex flex-col overflow-hidden text-[#172b4d]">
 
-    <div id="hud">
-      <div class="badge">🎯 Điểm: <span id="score">0</span> | 🔥 Combo: <span id="combo">0</span></div>
-      <div class="badge">🦆 Hạ: <span id="hits">0</span> | 💣 Trạng thái: <span id="hand-state">Chờ</span></div>
+  <!-- Toast -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[95] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Bulk Action Bar -->
+  <div id="bulk-action-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[85] hidden items-center gap-2 px-4 py-2.5 rounded-lg bg-[#172b4d] text-white shadow-2xl border border-white/15 text-xs">
+    <span id="bulk-selected-count" class="font-bold">Đã chọn 0 thẻ</span>
+    <button type="button" onclick="selectAllVisibleCards()" class="h-7 px-2.5 rounded bg-white/15 hover:bg-white/25 font-semibold cursor-pointer">Chọn tất cả</button>
+    <button type="button" onclick="clearSelectedCards()" class="h-7 px-2.5 rounded bg-white/15 hover:bg-white/25 font-semibold cursor-pointer">Bỏ chọn</button>
+    <button type="button" onclick="deleteSelectedCards()" class="h-7 px-3 rounded bg-[#EB5A46] hover:bg-[#cf4734] text-white font-bold cursor-pointer">Ẩn đã chọn</button>
+  </div>
+
+  <!-- Top Bar -->
+  <header style="background-color: var(--topbar-bg);" class="h-12 px-3 flex items-center justify-between gap-2 shrink-0 backdrop-blur-[2px]">
+    <div class="flex items-center gap-1.5 min-w-0">
+      <button type="button" onclick="toggleViewDropdown()" class="trello-btn h-8 px-2.5 rounded-[4px] flex items-center gap-1.5 text-sm font-bold tracking-tight shrink-0 cursor-pointer" title="Chuyển chế độ xem">
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <rect x="6.5" y="6.5" width="4.2" height="10" rx="1"/>
+          <rect x="13.3" y="6.5" width="4.2" height="6.5" rx="1"/>
+        </svg>
+        <span class="hidden sm:inline">Bảng Thông Báo</span>
+      </button>
+
+      <div class="relative hidden md:block">
+        <svg class="w-3.5 h-3.5 text-white/80 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input id="search-input" type="text" placeholder="Tìm thẻ, nhóm, mã phiếu... (Ctrl+K)"
+          class="h-8 w-56 lg:w-64 pl-8 pr-3 rounded-[4px] bg-white/20 hover:bg-white/25 focus:bg-white text-white focus:text-[#172b4d] placeholder-white/80 focus:placeholder-[#5e6c84] text-xs font-medium focus:outline-none transition-colors" />
+      </div>
+
+      <nav class="hidden xl:flex items-center gap-1 ml-1" aria-label="Lọc theo nguồn">
+        <button type="button" data-filter="all" class="source-pill trello-btn active h-7 px-2.5 rounded-[4px] text-xs font-semibold cursor-pointer">Tất cả</button>
+        <button type="button" data-filter="work" class="source-pill trello-btn h-7 px-2.5 rounded-[4px] text-xs font-semibold cursor-pointer">Công việc</button>
+        <button type="button" data-filter="zalo" class="source-pill trello-btn h-7 px-2.5 rounded-[4px] text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-[#0079BF] border border-white/60"></span>Zalo
+        </button>
+        <button type="button" data-filter="mail" class="source-pill trello-btn h-7 px-2.5 rounded-[4px] text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-[#EB5A46] border border-white/60"></span>Mail
+        </button>
+        <button type="button" data-filter="erp" class="source-pill trello-btn h-7 px-2.5 rounded-[4px] text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-[#C377E0] border border-white/60"></span>ERP-Clone
+        </button>
+      </nav>
     </div>
 
-    <div id="cam-preview-wrap">
-      <video id="inputVideo" playsinline autoplay muted></video>
-      <canvas id="camCanvas"></canvas>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" onclick="openQuickAddModal()" title="Thêm thẻ nhanh" class="trello-btn h-8 w-8 rounded-[4px] flex items-center justify-center cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+        </svg>
+      </button>
+
+      <button type="button" onclick="openGroupManagerModal()" title="Quản lý & lọc Nhóm Zalo" class="trello-btn h-8 px-2.5 rounded-[4px] flex items-center gap-1 text-xs font-semibold cursor-pointer">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        <span class="hidden sm:inline">Nhóm</span>
+      </button>
+
+      <div class="relative">
+        <button type="button" onclick="toggleThemeMenu()" title="Đổi màu nền bảng" class="trello-btn h-8 px-2 rounded-[4px] flex items-center gap-1 text-xs font-semibold cursor-pointer">
+          <span id="current-theme-dot" class="w-3.5 h-3.5 rounded-sm bg-[#519839] border border-white"></span>
+          <span class="hidden sm:inline">Nền</span>
+        </button>
+        <div id="theme-menu" class="hidden absolute right-0 mt-1.5 w-44 bg-white rounded-md shadow-xl border border-[#dfe1e6] p-2 z-50">
+          <div class="text-[11px] font-semibold text-[#5e6c84] px-1.5 pb-1.5">Chọn màu nền bảng</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="setBoardTheme('#519839')" class="flex items-center gap-2 p-1.5 rounded hover:bg-[#ebecf0] text-xs font-medium text-[#172b4d] cursor-pointer"><span class="w-4 h-4 rounded bg-[#519839]"></span>Xanh lá</button>
+            <button type="button" onclick="setBoardTheme('#0079BF')" class="flex items-center gap-2 p-1.5 rounded hover:bg-[#ebecf0] text-xs font-medium text-[#172b4d] cursor-pointer"><span class="w-4 h-4 rounded bg-[#0079BF]"></span>Xanh dương</button>
+            <button type="button" onclick="setBoardTheme('#89609E')" class="flex items-center gap-2 p-1.5 rounded hover:bg-[#ebecf0] text-xs font-medium text-[#172b4d] cursor-pointer"><span class="w-4 h-4 rounded bg-[#89609E]"></span>Tím</button>
+            <button type="button" onclick="setBoardTheme('#1D2125')" class="flex items-center gap-2 p-1.5 rounded hover:bg-[#ebecf0] text-xs font-medium text-[#172b4d] cursor-pointer"><span class="w-4 h-4 rounded bg-[#1D2125]"></span>Tối</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" onclick="openConfigModal()" title="Cấu hình Supabase & Webhook n8n" class="trello-btn h-8 w-8 rounded-[4px] flex items-center justify-center cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+      </button>
+
+      <div title="Steve Bình" class="h-8 w-8 rounded-full bg-[#172b4d] text-white text-xs font-bold flex items-center justify-center border-2 border-white/60 select-none">SB</div>
+    </div>
+  </header>
+
+  <!-- Sub-header -->
+  <div style="background-color: var(--subbar-bg);" class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div class="flex flex-wrap items-center gap-2 min-w-0">
+      <h1 class="text-white font-bold text-sm sm:text-base tracking-tight truncate">GMA • Trung tâm Điều hành (Zalo + Mail + ERP)</h1>
+      <button id="star-btn" type="button" onclick="toggleStar()" title="Đánh dấu yêu thích" class="trello-btn h-7 w-7 rounded-[4px] flex items-center justify-center cursor-pointer">
+        <svg id="star-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+        </svg>
+      </button>
+      <button id="sync-status-btn" type="button" onclick="fetchNotificationsFromSupabase(false)" title="Bấm để đồng bộ lại từ Supabase"
+        class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[4px] bg-black/20 hover:bg-black/30 text-white/95 text-[11px] font-medium cursor-pointer transition-colors">
+        <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-[#FF9F1A]"></span>
+        <span id="sync-status-text">Sync: Đang kiểm tra Supabase...</span>
+      </button>
+      <button id="restore-hidden-btn" type="button" onclick="restoreHiddenCards()" class="hidden h-7 px-2.5 rounded-[4px] bg-white/20 hover:bg-white/30 text-white text-[11px] font-semibold cursor-pointer">
+        Khôi phục thẻ đã ẩn (0)
+      </button>
     </div>
 
-    <div id="start-overlay">
-      <h1 style="font-size: 30px;">🖐️ BẮN VỊT &amp; BOM NỔ</h1>
-      <p class="guide">
-        Giơ <b>ngón trỏ</b> để lia hồng tâm, <b>chụm ngón trỏ + cái</b> để bắn.<br />
-        • Bắn trúng <b>Vịt Vàng</b> (+300), <b>Vịt Khổng Lồ</b> (2 phát, +250).<br />
-        • Bắn trúng <b>Bom 💣</b> để nổ sóng xung kích quét sạch đàn vịt!
-      </p>
-      <button id="btn-start">BẬT CAMERA &amp; CHƠI</button>
-      <div id="status">Có thể click chuột trực tiếp để test nhanh</div>
+    <div class="flex items-center gap-1.5">
+      <div class="inline-flex rounded-[4px] overflow-hidden bg-black/15 p-0.5">
+        <button id="btn-view-kanban" type="button" onclick="setView('kanban')" class="h-7 px-2.5 rounded-[3px] text-xs font-semibold bg-white text-[#172b4d] cursor-pointer">Kanban Trello</button>
+        <button id="btn-view-table" type="button" onclick="setView('table')" class="h-7 px-2.5 rounded-[3px] text-xs font-semibold text-white hover:bg-white/15 cursor-pointer">Bảng chi tiết</button>
+      </div>
+      <button type="button" onclick="openAiSummaryModal()" class="h-8 px-3 rounded-[4px] bg-white hover:bg-[#f4f5f7] text-[#172b4d] text-xs font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer">
+        <span>✨</span><span>AI Tóm tắt cuối ngày</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Filter Bar -->
+  <div class="xl:hidden px-3 pb-2 flex flex-wrap items-center gap-1.5 shrink-0" style="background-color: var(--subbar-bg);">
+    <input id="search-input-mobile" type="text" placeholder="Tìm nhanh..." class="md:hidden h-7 flex-1 min-w-[140px] px-2.5 rounded-[4px] bg-white/90 text-[#172b4d] text-xs focus:outline-none" />
+    <button type="button" data-filter="all" class="source-pill trello-btn active h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">Tất cả</button>
+    <button type="button" data-filter="work" class="source-pill trello-btn h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">Công việc</button>
+    <button type="button" data-filter="zalo" class="source-pill trello-btn h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">Zalo</button>
+    <button type="button" data-filter="mail" class="source-pill trello-btn h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">Mail</button>
+    <button type="button" data-filter="erp" class="source-pill trello-btn h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">ERP</button>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 overflow-hidden relative">
+    <section id="kanban-view" class="h-full overflow-x-auto overflow-y-hidden trello-scroll px-3 py-3 flex items-start gap-3"></section>
+
+    <section id="table-view" class="hidden h-full overflow-auto trello-scroll p-3">
+      <div class="bg-white rounded-lg shadow-md overflow-hidden max-w-[1400px] mx-auto">
+        <div class="px-4 py-2.5 border-b border-[#dfe1e6] bg-[#f4f5f7] flex items-center justify-between text-xs text-[#5e6c84]">
+          <span id="table-count" class="font-semibold text-[#172b4d]">0 mục</span>
+          <span>Tick để ẩn nhanh • Bấm vào dòng để mở chi tiết</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-[13px]">
+            <thead class="bg-[#f4f5f7] border-b border-[#dfe1e6] text-[11px] font-bold uppercase text-[#5e6c84]">
+              <tr>
+                <th class="py-2.5 px-3 w-10 text-center"><input id="table-select-all" type="checkbox" onclick="toggleTableSelectAll(this.checked)" class="w-3.5 h-3.5 cursor-pointer" /></th>
+                <th class="py-2.5 px-3 w-24">Giờ</th>
+                <th class="py-2.5 px-3 w-28">Nguồn</th>
+                <th class="py-2.5 px-3 min-w-[180px]">Người gửi / Nhóm</th>
+                <th class="py-2.5 px-3 min-w-[280px]">Nội dung</th>
+                <th class="py-2.5 px-3 w-40">Cột / Trạng thái</th>
+                <th class="py-2.5 px-3 w-24 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="table-tbody" class="divide-y divide-[#ebecf0]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Card Detail Modal -->
+  <div id="card-modal" class="fixed inset-0 z-50 hidden items-start justify-center p-3 sm:p-8 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeCardModal()">
+    <div class="bg-[#f4f5f7] rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden my-auto">
+      <div id="modal-cover" class="h-3 w-full bg-[#0079BF]"></div>
+      <div class="p-4 sm:p-6 space-y-5">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex-1 min-w-0">
+            <input id="modal-title-input" type="text" class="w-full bg-transparent hover:bg-white/60 focus:bg-white px-1.5 py-1 -ml-1.5 rounded text-lg font-bold text-[#172b4d] focus:outline-none focus:ring-2 focus:ring-[#0079BF]" />
+            <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5e6c84]">
+              <span>trong cột</span>
+              <select id="modal-col-select" onchange="moveModalCardColumn(this.value)" class="bg-[#ebecf0] text-[#172b4d] font-semibold px-2 py-0.5 rounded cursor-pointer">
+                <option value="action">Cần xử lý (Action Items)</option>
+                <option value="today">Hôm nay (Zalo &amp; Mail)</option>
+                <option value="erp">Chờ duyệt / ERP-Clone</option>
+                <option value="backlog">Tồn đọng / Theo dõi</option>
+                <option value="done">Hoàn thành (Done)</option>
+              </select>
+              <span id="modal-id-badge" class="font-mono text-[11px] px-1.5 py-0.5 bg-[#ebecf0] rounded"></span>
+            </div>
+          </div>
+          <button type="button" onclick="closeCardModal()" class="p-1.5 rounded-full hover:bg-[#dfe1e6] cursor-pointer">✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-5">
+          <div class="sm:col-span-8 space-y-4">
+            <div>
+              <div class="text-[11px] font-bold uppercase text-[#5e6c84] mb-1.5">Nhãn</div>
+              <div id="modal-labels" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-[#172b4d] mb-1.5">Nội dung chi tiết</div>
+              <textarea id="modal-desc" rows="4" class="w-full p-2.5 rounded bg-white border border-[#dfe1e6] text-xs leading-relaxed"></textarea>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold text-[#172b4d]">Checklist công việc</span>
+                <span id="modal-check-progress" class="text-[11px] font-semibold text-[#5e6c84]">0/0</span>
+              </div>
+              <div id="modal-checklist" class="space-y-1.5 mb-2"></div>
+              <div class="flex gap-1.5">
+                <input id="modal-new-check" type="text" placeholder="Thêm mục cần làm..." class="flex-1 h-8 px-2.5 rounded bg-white border border-[#dfe1e6] text-xs" onkeydown="if(event.key==='Enter') addModalChecklistItem()" />
+                <button type="button" onclick="addModalChecklistItem()" class="h-8 px-3 rounded bg-[#0079BF] text-white text-xs font-semibold cursor-pointer">Thêm</button>
+              </div>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-[#172b4d] mb-1.5">Ghi chú / Bình luận</div>
+              <div class="flex gap-2 mb-2.5">
+                <div class="w-7 h-7 rounded-full bg-[#172b4d] text-white text-[10px] font-bold flex items-center justify-center shrink-0">SB</div>
+                <div class="flex-1 space-y-1.5">
+                  <input id="modal-new-comment" type="text" placeholder="Viết bình luận nhanh..." class="w-full h-8 px-2.5 rounded bg-white border border-[#dfe1e6] text-xs" onkeydown="if(event.key==='Enter') addModalComment()" />
+                  <button type="button" onclick="addModalComment()" class="h-7 px-3 rounded bg-[#0079BF] text-white text-xs font-semibold cursor-pointer">Lưu bình luận</button>
+                </div>
+              </div>
+              <div id="modal-comments" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <div class="sm:col-span-4 space-y-2">
+            <div class="bg-white rounded p-2.5 border border-[#dfe1e6] space-y-1.5 text-xs">
+              <div><span class="text-[#5e6c84]">Người gửi:</span> <strong id="modal-sender" class="block break-words"></strong></div>
+              <div><span class="text-[#5e6c84]">Thời gian:</span> <span id="modal-time" class="font-mono"></span></div>
+              <div><span class="text-[#5e6c84]">Hạn xử lý:</span> <span id="modal-due" class="font-semibold"></span></div>
+            </div>
+            <button type="button" onclick="saveModalEdits()" class="w-full h-8 rounded bg-[#519839] hover:bg-[#49852e] text-white text-xs font-semibold cursor-pointer">Lưu thay đổi</button>
+            <button type="button" onclick="markModalDone()" class="w-full h-8 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-xs font-semibold cursor-pointer">Đánh dấu Hoàn thành</button>
+            <button type="button" onclick="openModalLink()" class="w-full h-8 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-xs font-semibold cursor-pointer">Mở liên kết gốc ↗</button>
+            <button type="button" onclick="deleteModalCard()" class="w-full h-8 rounded bg-[#EB5A46]/15 hover:bg-[#EB5A46]/25 text-[#c9372c] text-xs font-semibold cursor-pointer">Ẩn thẻ trên bảng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Modal -->
+  <div id="ai-modal" class="fixed inset-0 z-50 hidden items-start justify-center p-3 sm:p-8 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeAiSummaryModal()">
+    <div class="bg-[#f4f5f7] rounded-lg shadow-2xl w-full max-w-3xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-[#172b4d] text-white flex items-center justify-between">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold">✨ AI Tóm tắt cuối ngày — Executive Brief</h2>
+          <p id="ai-meta" class="text-[11px] text-white/75 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeAiSummaryModal()" class="p-1.5 rounded hover:bg-white/15 cursor-pointer">✕</button>
+      </div>
+      <div id="ai-body" class="p-5 space-y-4 max-h-[72vh] overflow-y-auto"></div>
+      <div class="px-5 py-3 bg-[#ebecf0] border-t border-[#dfe1e6] flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="triggerN8nWebhook()" class="h-8 px-3 rounded bg-[#0079BF] text-white text-xs font-semibold cursor-pointer">Gửi qua Webhook n8n</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="copyAiMarkdown()" class="h-8 px-3 rounded bg-white border border-[#dfe1e6] text-xs font-semibold cursor-pointer">Sao chép Markdown</button>
+          <button type="button" onclick="closeAiSummaryModal()" class="h-8 px-3 rounded bg-[#172b4d] text-white text-xs font-semibold cursor-pointer">Đóng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Config Modal -->
+  <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55" onclick="if(event.target===this) closeConfigModal()">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#dfe1e6] flex items-center justify-between">
+        <h3 class="text-sm font-bold">Cấu hình Supabase &amp; Webhook n8n</h3>
+        <button type="button" onclick="closeConfigModal()" class="p-1 rounded hover:bg-[#ebecf0] cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">Supabase URL</label>
+          <input id="cfg-url" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Supabase Anon Key</label>
+          <input id="cfg-key" type="password" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">n8n Summary Webhook URL</label>
+          <input id="cfg-webhook" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex justify-end gap-2">
+        <button type="button" onclick="closeConfigModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Hủy</button>
+        <button type="button" onclick="saveConfig()" class="h-8 px-3.5 rounded bg-[#519839] text-white text-xs font-semibold cursor-pointer">Lưu &amp; Đồng bộ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Group Manager Modal -->
+  <div id="group-modal" class="fixed inset-0 z-50 hidden items-start justify-center p-3 sm:p-8 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeGroupManagerModal()">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-3xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 border-b border-[#dfe1e6] flex items-center justify-between bg-[#f4f5f7]">
+        <div>
+          <h3 class="text-sm font-bold">Quản lý &amp; Phân loại Nhóm Zalo</h3>
+          <p class="text-[11px] text-[#5e6c84] mt-0.5">Lưu cục bộ trên trình duyệt.</p>
+        </div>
+        <button type="button" onclick="closeGroupManagerModal()" class="p-1.5 rounded hover:bg-[#dfe1e6] cursor-pointer">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center gap-2 bg-[#f4f5f7] border border-[#dfe1e6] rounded-md p-2.5 text-xs">
+          <input id="gm-new-id" type="text" placeholder="ID nhóm (vd: 394478225123509983)" class="h-8 flex-1 min-w-[160px] px-2.5 rounded bg-white border border-[#dfe1e6] font-mono" />
+          <input id="gm-new-name" type="text" placeholder="Tên nhóm dễ nhớ..." class="h-8 flex-1 min-w-[160px] px-2.5 rounded bg-white border border-[#dfe1e6]" />
+          <button type="button" onclick="addGroupRuleManual()" class="h-8 px-3 rounded bg-[#0079BF] text-white font-semibold cursor-pointer">+ Thêm nhóm</button>
+        </div>
+        <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
+          <input id="gm-hide-unlisted" type="checkbox" class="w-3.5 h-3.5 cursor-pointer" />
+          <span><strong>Chế độ chỉ xem nhóm đã duyệt:</strong> Ẩn mặc định các nhóm mới chưa được tích chọn.</span>
+        </label>
+        <div class="overflow-x-auto border border-[#dfe1e6] rounded-md max-h-[50vh] overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-[#f4f5f7] border-b border-[#dfe1e6] text-[11px] font-bold uppercase text-[#5e6c84] sticky top-0">
+              <tr>
+                <th class="py-2 px-2.5 w-14 text-center">Hiện</th>
+                <th class="py-2 px-2.5 min-w-[155px]">ID nhóm</th>
+                <th class="py-2 px-2.5 min-w-[175px]">Tên hiển thị</th>
+                <th class="py-2 px-2.5 w-28">Loại</th>
+                <th class="py-2 px-2.5 w-40">Cột mặc định</th>
+                <th class="py-2 px-2.5 w-14 text-center">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="gm-tbody" class="divide-y divide-[#ebecf0]"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex items-center justify-between gap-2">
+        <span id="gm-summary" class="text-[11px] text-[#5e6c84]">0 nhóm</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeGroupManagerModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Đóng</button>
+          <button type="button" onclick="saveGroupRulesFromModal()" class="h-8 px-3.5 rounded bg-[#519839] text-white text-xs font-semibold cursor-pointer">Lưu &amp; Áp dụng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Add Modal -->
+  <div id="quick-add-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55" onclick="if(event.target===this) closeQuickAddModal()">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#dfe1e6] flex items-center justify-between">
+        <h3 class="text-sm font-bold">Thêm thẻ mới</h3>
+        <button type="button" onclick="closeQuickAddModal()" class="p-1 rounded hover:bg-[#ebecf0] cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">Tiêu đề thẻ</label>
+          <input id="qa-title" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6]" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold mb-1">Cột</label>
+            <select id="qa-col" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white">
+              <option value="action">Cần xử lý (Action Items)</option>
+              <option value="today">Hôm nay (Zalo &amp; Mail)</option>
+              <option value="erp">Chờ duyệt / ERP-Clone</option>
+              <option value="backlog">Tồn đọng / Theo dõi</option>
+              <option value="done">Hoàn thành (Done)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Nguồn</label>
+            <select id="qa-source" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white">
+              <option value="zalo">Zalo</option>
+              <option value="mail">Mail</option>
+              <option value="erp">ERP-Clone</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Người gửi / Nhóm</label>
+          <input id="qa-sender" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6]" />
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex justify-end gap-2">
+        <button type="button" onclick="closeQuickAddModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Hủy</button>
+        <button type="button" onclick="submitQuickAdd()" class="h-8 px-3.5 rounded bg-[#519839] text-white text-xs font-semibold cursor-pointer">Tạo thẻ</button>
+      </div>
     </div>
   </div>
 
   <script>
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    const videoEl = document.getElementById('inputVideo');
-    const camCanvas = document.getElementById('camCanvas');
-    const camCtx = camCanvas.getContext('2d');
+    const COLUMNS = [
+      { id: 'action', title: 'Cần xử lý (Action Items)' },
+      { id: 'today', title: 'Hôm nay (Zalo & Mail)' },
+      { id: 'erp', title: 'Chờ duyệt / ERP-Clone' },
+      { id: 'backlog', title: 'Tồn đọng / Theo dõi' },
+      { id: 'done', title: 'Hoàn thành (Done)' }
+    ];
 
-    const overlay = document.getElementById('start-overlay');
-    const btnStart = document.getElementById('btn-start');
-    const statusEl = document.getElementById('status');
-    const scoreEl = document.getElementById('score');
-    const comboEl = document.getElementById('combo');
-    const hitsEl = document.getElementById('hits');
-    const handStateEl = document.getElementById('hand-state');
+    const LABEL_COLORS = {
+      'Zalo': '#0079BF', 'Mail': '#EB5A46', 'ERP-Clone': '#C377E0',
+      'Gấp': '#FF9F1A', 'Hoàn tất': '#61BD4F', 'Bản vẽ': '#00C2E0',
+      'Nghiệm thu': '#344563', 'Live': '#519839'
+    };
 
-    let width = canvas.width = window.innerWidth;
-    let height = canvas.height = window.innerHeight;
-    window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    });
+    const AVATAR_COLORS = {
+      'BV': '#0079BF', 'VA': '#519839', 'NK': '#89609E', 'RC': '#EB5A46',
+      'IC': '#FF9F1A', 'KT': '#00C2E0', 'SB': '#172b4d', 'ER': '#C377E0',
+      'ZL': '#0079BF', 'ML': '#EB5A46'
+    };
 
-    let score = 0;
-    let hits = 0;
-    let combo = 0;
-    let lastKillTime = 0;
-
-    let ducks = [];
-    let bombs = [];
-    let particles = []; // Lông vũ, lửa, khói
-    let shockwaves = []; // Sóng xung kích khi nổ bom
-    let texts = [];
-
-    let muzzleFlash = 0;
-    let screenShake = 0;
-
-    let targetX = width / 2, targetY = height / 2;
-    let aimX = width / 2, aimY = height / 2;
-    let pinchActive = false;
-    let lastShotAt = 0;
-    const SHOT_COOLDOWN_MS = 220;
-    const PINCH_THRESHOLD = 0.055;
-
-    // Âm thanh Web Audio
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    function playShotSound() {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(220, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(45, audioCtx.currentTime + 0.11);
-      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.11);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.11);
-    }
-
-    function playHitSound() {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(520, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(1080, audioCtx.currentTime + 0.14);
-      gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.14);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.14);
-    }
-
-    function playExplosionSound() {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(120, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(18, audioCtx.currentTime + 0.45);
-      gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.45);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.45);
-    }
-
-    // Tạo hiệu ứng lông vũ / tia lửa nổ
-    function spawnParticles(x, y, color, count, speedScale = 1, isFeather = false) {
-      for (let i = 0; i < count; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = (2 + Math.random() * 6) * speedScale;
-        particles.push({
-          x, y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - (isFeather ? 2 : 0),
-          size: isFeather ? 5 + Math.random() * 5 : 4 + Math.random() * 6,
-          color,
-          life: 1,
-          decay: isFeather ? 0.018 + Math.random() * 0.015 : 0.03 + Math.random() * 0.02,
-          gravity: isFeather ? 0.08 : 0.22,
-          rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 0.25,
-          isFeather
-        });
+    const SAMPLE_CARDS = [
+      {
+        id: 'GMA-101', col: 'action', source: 'zalo', tab_type: 'work',
+        title: 'Bố trí cẩu tháp hạ xe kính 10+10mm tầng 18 Tháp A',
+        sender: 'Nhà thầu phụ Bản Việt', rawSender: 'Nhà thầu phụ Bản Việt', groupId: null,
+        avatars: ['BV', 'SB'], labels: ['Zalo', 'Gấp'], time: '12:41', due: '14:15 Hôm nay', dueType: 'overdue',
+        desc: 'Xe kính cường lực 10+10mm tầng 18 (Tháp A) đã rời nhà máy.', checklist: [], comments: [], attachments: 1, link: '#'
       }
+    ];
+
+    let allCards = [...SAMPLE_CARDS];
+    let cards = [...SAMPLE_CARDS];
+    let selectedCardIds = new Set();
+    let isLiveMode = false;
+    let activeFilter = 'all';
+    let currentView = 'kanban';
+    let draggedId = null;
+    let activeCardId = null;
+    let isStarred = false;
+    let draftGroupRules = {};
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    // Sinh nhiều loại vịt
-    function spawnDuck() {
-      const fromLeft = Math.random() > 0.5;
-      const roll = Math.random();
-      let type = 'normal';
-      let speed = 2.6 + Math.random() * 2.5;
-      let radius = 34;
-      let hp = 1;
-      let points = 100;
-      let color = Math.random() > 0.5 ? '#f59e0b' : '#10b981';
-
-      if (roll > 0.84) {
-        type = 'gold';
-        speed = 5.4 + Math.random() * 2.2;
-        radius = 28;
-        points = 300;
-        color = '#facc15';
-      } else if (roll > 0.66) {
-        type = 'giant';
-        speed = 1.9 + Math.random() * 1.4;
-        radius = 48;
-        hp = 2;
-        points = 250;
-        color = '#6366f1';
-      }
-
-      ducks.push({
-        type, hp, maxHp: hp, points,
-        x: fromLeft ? -60 : width + 60,
-        y: 85 + Math.random() * (height * 0.48),
-        vx: fromLeft ? speed : -speed,
-        vy: (Math.random() - 0.5) * 1.6,
-        radius,
-        wingPhase: Math.random() * Math.PI * 2,
-        dead: false,
-        deathMode: 'spin', // 'spin' | 'explode' | 'charred'
-        rot: 0,
-        color
-      });
+    function showToast(msg) {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto px-3.5 py-2.5 rounded-md bg-[#172b4d] text-white text-xs font-medium shadow-lg';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2600);
     }
 
-    // Sinh bom bay
-    function spawnBomb() {
-      const fromLeft = Math.random() > 0.5;
-      bombs.push({
-        x: fromLeft ? -40 : width + 40,
-        y: 120 + Math.random() * (height * 0.42),
-        vx: fromLeft ? 2.4 + Math.random() * 1.8 : -(2.4 + Math.random() * 1.8),
-        vy: (Math.random() - 0.5) * 1.4,
-        radius: 28,
-        pulse: 0
-      });
-    }
-
-    setInterval(() => {
-      if (ducks.length < 9) spawnDuck();
-    }, 850);
-
-    setInterval(() => {
-      if (bombs.length < 2 && Math.random() > 0.25) spawnBomb();
-    }, 3600);
-
-    function killDuck(d, mode = null) {
-      if (d.dead) return;
-      d.dead = true;
-      d.hp = 0;
-
-      const now = performance.now();
-      if (now - lastKillTime < 1500) {
-        combo += 1;
-      } else {
-        combo = 1;
-      }
-      lastKillTime = now;
-
-      const gained = d.points + Math.max(0, combo - 1) * 25;
-      score += gained;
-      hits += 1;
-      scoreEl.textContent = score;
-      hitsEl.textContent = hits;
-      comboEl.textContent = combo;
-
-      // Chọn kiểu chết ngẫu nhiên nếu không chỉ định
-      const chosen = mode || (Math.random() > 0.45 ? 'spin' : 'explode');
-      d.deathMode = chosen;
-
-      if (chosen === 'explode') {
-        spawnParticles(d.x, d.y, d.color, 18, 1.3, true);
-        spawnParticles(d.x, d.y, '#fef08a', 14, 1.1, false);
-        spawnParticles(d.x, d.y, '#ef4444', 10, 0.9, false);
-        texts.push({ x: d.x, y: d.y, life: 1.2, text: `💥 +${gained}`, size: 30, color: '#fde047' });
-        d.gone = true; // Nổ tan xác
-      } else if (chosen === 'charred') {
-        d.color = '#1e293b';
-        d.vy = -5.5;
-        spawnParticles(d.x, d.y, '#475569', 14, 1.0, false);
-        spawnParticles(d.x, d.y, '#f97316', 10, 1.2, false);
-        texts.push({ x: d.x, y: d.y - 16, life: 1.3, text: `🔥 +${gained}`, size: 28, color: '#fb923c' });
-      } else {
-        d.vy = -5;
-        spawnParticles(d.x, d.y, '#fef3c7', 10, 0.9, true);
-        texts.push({ x: d.x, y: d.y - 16, life: 1.1, text: `+${gained}`, size: 26, color: '#fde047' });
-      }
-      playHitSound();
-    }
-
-    function triggerBombExplosion(bx, by) {
-      playExplosionSound();
-      screenShake = 20;
-      muzzleFlash = 1;
-      const blastRadius = 290;
-
-      shockwaves.push({ x: bx, y: by, r: 15, maxR: blastRadius, life: 1 });
-      spawnParticles(bx, by, '#ef4444', 32, 1.8, false);
-      spawnParticles(bx, by, '#facc15', 26, 1.5, false);
-      spawnParticles(bx, by, '#1e293b', 22, 1.2, false);
-      texts.push({ x: bx, y: by - 20, life: 1.4, text: 'BOOOOM!!', size: 42, color: '#fef08a' });
-
-      // Quét sạch vịt trong bán kính nổ
-      for (let i = ducks.length - 1; i >= 0; i--) {
-        const d = ducks[i];
-        if (!d.dead && Math.hypot(bx - d.x, by - d.y) <= blastRadius) {
-          killDuck(d, Math.random() > 0.5 ? 'charred' : 'explode');
-        }
-      }
-    }
-
-    function fireAt(x, y) {
-      const now = performance.now();
-      if (now - lastShotAt < SHOT_COOLDOWN_MS) return;
-      lastShotAt = now;
-      muzzleFlash = 0.7;
-      screenShake = Math.max(screenShake, 5);
-      playShotSound();
-
-      texts.push({ x, y, life: 0.7, text: '💥', size: 28, color: '#fff' });
-
-      // Ưu tiên kiểm tra bắn trúng bom trước
-      for (let i = bombs.length - 1; i >= 0; i--) {
-        const b = bombs[i];
-        if (Math.hypot(x - b.x, y - b.y) < b.radius + 26) {
-          bombs.splice(i, 1);
-          triggerBombExplosion(b.x, b.y);
-          return;
-        }
-      }
-
-      // Kiểm tra bắn trúng vịt
-      for (let i = ducks.length - 1; i >= 0; i--) {
-        const d = ducks[i];
-        if (!d.dead && Math.hypot(x - d.x, y - d.y) < d.radius + 26) {
-          d.hp -= 1;
-          if (d.hp <= 0) {
-            killDuck(d);
-          } else {
-            // Vịt khổng lồ mất 1 máu
-            spawnParticles(d.x, d.y, '#c7d2fe', 8, 0.8, true);
-            texts.push({ x: d.x, y: d.y - 24, life: 0.9, text: 'THẤM! (1 HP)', size: 22, color: '#a5b4fc' });
-            playHitSound();
-          }
-          break;
-        }
-      }
-    }
-
-    canvas.addEventListener('mousemove', (e) => { targetX = e.clientX; targetY = e.clientY; });
-    canvas.addEventListener('mousedown', (e) => {
-      targetX = e.clientX; targetY = e.clientY;
-      fireAt(e.clientX, e.clientY);
-    });
-    window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space') triggerBombExplosion(aimX, aimY);
-    });
-
-    function drawPreview(results) {
-      camCanvas.width = 320;
-      camCanvas.height = 240;
-      camCtx.clearRect(0, 0, camCanvas.width, camCanvas.height);
-      if (results.image) camCtx.drawImage(results.image, 0, 0, 320, 240);
-      const lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
-      if (!lm) return;
-
-      const thumb = lm[4], index = lm[8];
-      camCtx.strokeStyle = pinchActive ? '#ef4444' : '#38bdf8';
-      camCtx.lineWidth = 3;
-      camCtx.beginPath();
-      camCtx.moveTo(thumb.x * 320, thumb.y * 240);
-      camCtx.lineTo(index.x * 320, index.y * 240);
-      camCtx.stroke();
-
-      camCtx.fillStyle = '#fde047';
-      camCtx.beginPath();
-      camCtx.arc(index.x * 320, index.y * 240, 7, 0, Math.PI * 2);
-      camCtx.fill();
-    }
-
-    async function startCamera() {
-      btnStart.disabled = true;
-      statusEl.textContent = 'Đang khởi tạo MediaPipe Hands...';
-
-      const hands = new Hands({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
-      });
-      hands.setOptions({
-        maxNumHands: 1,
-        modelComplexity: 0,
-        minDetectionConfidence: 0.6,
-        minTrackingConfidence: 0.6
-      });
-
-      hands.onResults((results) => {
-        const lm = results.multiHandLandmarks && results.multiHandLandmarks[0];
-        if (!lm) {
-          pinchActive = false;
-          handStateEl.textContent = 'Không thấy tay';
-          drawPreview(results);
-          return;
-        }
-        const thumb = lm[4], index = lm[8];
-        const mappedX = (1 - index.x) * width;
-        const mappedY = index.y * height;
-
-        targetX = Math.max(0, Math.min(width, (mappedX - width * 0.5) * 1.2 + width * 0.5));
-        targetY = Math.max(0, Math.min(height, (mappedY - height * 0.5) * 1.2 + height * 0.5));
-
-        const isPinching = Math.hypot(thumb.x - index.x, thumb.y - index.y) < PINCH_THRESHOLD;
-        if (isPinching && !pinchActive) fireAt(aimX, aimY);
-        pinchActive = isPinching;
-        handStateEl.textContent = isPinching ? '🔥 BÓP CÒ' : '🎯 Ngắm';
-
-        drawPreview(results);
-      });
-
+    // ==============================================
+    // ẨN THẺ Ở FRONTEND (KHÔNG ĐỤNG SUPABASE)
+    // ==============================================
+    function getHiddenCardIds() {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 320, height: 240, facingMode: 'user' },
-          audio: false
-        });
-        videoEl.srcObject = stream;
-        await videoEl.play();
-        const camera = new Camera(videoEl, {
-          onFrame: async () => { await hands.send({ image: videoEl }); },
-          width: 320, height: 240
-        });
-        await camera.start();
-        overlay.style.display = 'none';
-      } catch (err) {
-        btnStart.disabled = false;
-        statusEl.textContent = `Lỗi camera: ${err.message || err}`;
+        const arr = JSON.parse(localStorage.getItem('gma_hidden_card_ids') || '[]');
+        return new Set(Array.isArray(arr) ? arr.map(String) : []);
+      } catch {
+        return new Set();
       }
     }
 
-    btnStart.addEventListener('click', startCamera);
+    function addHiddenCardIds(ids) {
+      const hidden = getHiddenCardIds();
+      ids.forEach(id => hidden.add(String(id)));
+      localStorage.setItem('gma_hidden_card_ids', JSON.stringify([...hidden]));
+    }
 
-    function loop() {
-      ctx.save();
-      if (screenShake > 0.5) {
-        const sx = (Math.random() - 0.5) * screenShake;
-        const sy = (Math.random() - 0.5) * screenShake;
-        ctx.translate(sx, sy);
-        screenShake *= 0.85;
+    function getCardHideKey(card) {
+      return String(card.dbId ?? card.id);
+    }
+
+    function updateRestoreHiddenButton() {
+      const btn = document.getElementById('restore-hidden-btn');
+      const count = getHiddenCardIds().size;
+      if (!btn) return;
+      btn.textContent = `Khôi phục thẻ đã ẩn (${count})`;
+      btn.classList.toggle('hidden', count === 0);
+    }
+
+    window.restoreHiddenCards = function() {
+      localStorage.removeItem('gma_hidden_card_ids');
+      rebuildVisibleCardsFromAll();
+      renderAll();
+      showToast('Đã khôi phục toàn bộ thẻ đã ẩn');
+    };
+
+    // ==============================================
+    // TICK CHỌN & XÓA (ẨN) NHANH
+    // ==============================================
+    function syncBulkActionBar() {
+      const validIds = new Set(cards.map(c => String(c.id)));
+      selectedCardIds = new Set([...selectedCardIds].filter(id => validIds.has(id)));
+      const bar = document.getElementById('bulk-action-bar');
+      const countEl = document.getElementById('bulk-selected-count');
+      if (selectedCardIds.size > 0) {
+        countEl.textContent = `Đã chọn ${selectedCardIds.size} thẻ`;
+        bar.classList.remove('hidden'); bar.classList.add('flex');
       } else {
-        screenShake = 0;
+        bar.classList.add('hidden'); bar.classList.remove('flex');
       }
-
-      ctx.clearRect(-30, -30, width + 60, height + 60);
-
-      aimX += (targetX - aimX) * 0.35;
-      aimY += (targetY - aimY) * 0.35;
-
-      if (muzzleFlash > 0) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${muzzleFlash * 0.2})`;
-        ctx.fillRect(0, 0, width, height);
-        muzzleFlash = Math.max(0, muzzleFlash - 0.14);
+      const visible = getFilteredCards();
+      const selectAllEl = document.getElementById('table-select-all');
+      if (selectAllEl) {
+        selectAllEl.checked = visible.length > 0 && visible.every(c => selectedCardIds.has(String(c.id)));
       }
-
-      // Sóng xung kích bom
-      for (let i = shockwaves.length - 1; i >= 0; i--) {
-        const sw = shockwaves[i];
-        sw.r += (sw.maxR - sw.r) * 0.16;
-        sw.life -= 0.04;
-        if (sw.life <= 0) { shockwaves.splice(i, 1); continue; }
-        ctx.save();
-        ctx.strokeStyle = `rgba(254, 240, 138, ${sw.life})`;
-        ctx.lineWidth = 10 * sw.life;
-        ctx.beginPath();
-        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Vẽ Bom bay
-      for (let i = bombs.length - 1; i >= 0; i--) {
-        const b = bombs[i];
-        b.x += b.vx;
-        b.y += b.vy;
-        b.pulse += 0.18;
-        if (b.y < 70 || b.y > height * 0.58) b.vy *= -1;
-        if (b.x < -80 || b.x > width + 80) { bombs.splice(i, 1); continue; }
-
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        const sc = 1 + Math.sin(b.pulse) * 0.08;
-        ctx.scale(sc, sc);
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath();
-        ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.font = '32px system-ui';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('💣', 0, 2);
-        ctx.restore();
-      }
-
-      // Vẽ Vịt
-      for (let i = ducks.length - 1; i >= 0; i--) {
-        const d = ducks[i];
-        if (d.gone) { ducks.splice(i, 1); continue; }
-
-        if (!d.dead) {
-          d.x += d.vx;
-          d.y += d.vy;
-          d.wingPhase += 0.28;
-          if (d.y < 55 || d.y > height * 0.58) d.vy *= -1;
-        } else {
-          d.vy += 0.48;
-          d.y += d.vy;
-          d.rot += d.deathMode === 'spin' ? 0.35 : 0.15;
-        }
-        if (d.x < -120 || d.x > width + 120 || d.y > height + 100) {
-          ducks.splice(i, 1);
-          continue;
-        }
-
-        const scale = d.type === 'giant' ? 1.4 : (d.type === 'gold' ? 0.88 : 1);
-        ctx.save();
-        ctx.translate(d.x, d.y);
-        if (d.vx < 0 && !d.dead) ctx.scale(-scale, scale);
-        else ctx.scale(scale, scale);
-        if (d.dead) ctx.rotate(d.rot);
-
-        ctx.fillStyle = d.color;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 28, 18, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = d.deathMode === 'charred' ? '#0f172a' : '#166534';
-        ctx.beginPath();
-        ctx.arc(22, -12, 13, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#facc15';
-        ctx.beginPath();
-        ctx.moveTo(32, -14);
-        ctx.lineTo(44, -10);
-        ctx.lineTo(32, -6);
-        ctx.closePath();
-        ctx.fill();
-
-        const wingY = d.dead ? 6 : Math.sin(d.wingPhase) * 18;
-        ctx.fillStyle = d.deathMode === 'charred' ? '#334155' : '#fef3c7';
-        ctx.beginPath();
-        ctx.moveTo(-8, -2);
-        ctx.lineTo(-2, -10 - wingY);
-        ctx.lineTo(10, -2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // Vẽ hạt (lông vũ, tia lửa, khói)
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += p.gravity;
-        p.rot += p.vrot;
-        p.life -= p.decay;
-        if (p.life <= 0) { particles.splice(i, 1); continue; }
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.life);
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-        if (p.isFeather) {
-          ctx.beginPath();
-          ctx.ellipse(0, 0, p.size * 1.4, p.size * 0.5, 0, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-
-      // Chữ điểm / nổ
-      for (let i = texts.length - 1; i >= 0; i--) {
-        const t = texts[i];
-        t.life -= 0.03;
-        t.y -= 1.2;
-        if (t.life <= 0) { texts.splice(i, 1); continue; }
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, t.life);
-        ctx.font = `bold ${t.size}px system-ui`;
-        ctx.fillStyle = t.color;
-        ctx.textAlign = 'center';
-        ctx.fillText(t.text, t.x, t.y);
-        ctx.restore();
-      }
-
-      // Hồng tâm
-      ctx.save();
-      ctx.translate(aimX, aimY);
-      const r = pinchActive ? 15 : 24;
-      ctx.strokeStyle = pinchActive ? '#fde047' : '#ef4444';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-r - 10, 0); ctx.lineTo(-8, 0);
-      ctx.moveTo(8, 0); ctx.lineTo(r + 10, 0);
-      ctx.moveTo(0, -r - 10); ctx.lineTo(0, -8);
-      ctx.moveTo(0, 8); ctx.lineTo(0, r + 10);
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.restore();
-      requestAnimationFrame(loop);
     }
-    loop();
+
+    window.toggleSelectCard = (id, checked) => {
+      const key = String(id);
+      if (checked) selectedCardIds.add(key); else selectedCardIds.delete(key);
+      renderAll();
+    };
+    window.selectAllVisibleCards = () => { getFilteredCards().forEach(c => selectedCardIds.add(String(c.id))); renderAll(); };
+    window.clearSelectedCards = () => { selectedCardIds.clear(); renderAll(); };
+    window.toggleTableSelectAll = (checked) => {
+      const visible = getFilteredCards();
+      if (checked) visible.forEach(c => selectedCardIds.add(String(c.id)));
+      else visible.forEach(c => selectedCardIds.delete(String(c.id)));
+      renderAll();
+    };
+
+    window.deleteSelectedCards = function() {
+      if (!selectedCardIds.size) return;
+      const targets = allCards.filter(c => selectedCardIds.has(String(c.id)));
+      addHiddenCardIds(targets.map(getCardHideKey));
+      selectedCardIds.clear();
+      rebuildVisibleCardsFromAll();
+      renderAll();
+      showToast(`Đã ẩn ${targets.length} thẻ trên bảng`);
+    };
+
+    // ==============================================
+    // QUẢN LÝ NHÓM ZALO
+    // ==============================================
+    function getGroupRules() {
+      try { return JSON.parse(localStorage.getItem('gma_group_rules') || '{}') || {}; }
+      catch { return {}; }
+    }
+    function setGroupRules(rules) { localStorage.setItem('gma_group_rules', JSON.stringify(rules)); }
+    function getHideUnlistedSetting() { return localStorage.getItem('gma_group_hide_unlisted') === '1'; }
+    function setHideUnlistedSetting(val) { localStorage.setItem('gma_group_hide_unlisted', val ? '1' : '0'); }
+    function extractGroupId(rawSender) {
+      const m = String(rawSender || '').match(/\((\d{10,})\)/);
+      return m ? m[1] : null;
+    }
+
+    function applyGroupRuleToCard(card) {
+      const gid = card.groupId || extractGroupId(card.rawSender || card.sender);
+      if (!gid) return { ...card, groupId: null };
+      const rule = getGroupRules()[gid];
+      if (!rule) return getHideUnlistedSetting() ? null : { ...card, groupId: gid };
+      if (rule.show === false) return null;
+      const raw = String(card.rawSender || card.sender || '');
+      const displaySender = rule.name && rule.name.trim() ? raw.replace(gid, rule.name.trim()) : raw;
+      return { ...card, groupId: gid, sender: displaySender, tab_type: rule.tab_type || card.tab_type, col: card.col || rule.col || 'today' };
+    }
+
+    function rebuildVisibleCardsFromAll() {
+      const hidden = getHiddenCardIds();
+      cards = allCards
+        .filter(c => !hidden.has(getCardHideKey(c)))
+        .map(applyGroupRuleToCard)
+        .filter(Boolean);
+      updateRestoreHiddenButton();
+    }
+
+    window.openGroupManagerModal = function() {
+      draftGroupRules = JSON.parse(JSON.stringify(getGroupRules()));
+      allCards.forEach(c => {
+        const gid = c.groupId || extractGroupId(c.rawSender || c.sender);
+        if (gid && !draftGroupRules[gid]) {
+          draftGroupRules[gid] = { show: true, name: '', tab_type: c.tab_type || 'work', col: c.col || 'today' };
+        }
+      });
+      document.getElementById('gm-hide-unlisted').checked = getHideUnlistedSetting();
+      renderGroupRulesTable();
+      const m = document.getElementById('group-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
+    window.closeGroupManagerModal = () => { const m = document.getElementById('group-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+    function renderGroupRulesTable() {
+      const tbody = document.getElementById('gm-tbody');
+      const ids = Object.keys(draftGroupRules);
+      document.getElementById('gm-summary').textContent = `${ids.length} nhóm trong danh sách`;
+      if (!ids.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-[#5e6c84]">Chưa phát hiện ID nhóm nào.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = ids.map(gid => {
+        const r = draftGroupRules[gid];
+        const safeId = escapeHtml(gid);
+        return `
+          <tr class="hover:bg-[#f4f5f7]">
+            <td class="py-2 px-2.5 text-center"><input type="checkbox" ${r.show !== false ? 'checked' : ''} onchange="updateDraftRule('${safeId}','show',this.checked)" class="w-4 h-4 cursor-pointer" /></td>
+            <td class="py-2 px-2.5 font-mono text-[11px] break-all">${safeId}</td>
+            <td class="py-2 px-2.5"><input type="text" value="${escapeHtml(r.name || '')}" oninput="updateDraftRule('${safeId}','name',this.value)" class="w-full h-8 px-2 rounded border border-[#dfe1e6] bg-white text-xs" /></td>
+            <td class="py-2 px-2.5"><select onchange="updateDraftRule('${safeId}','tab_type',this.value)" class="w-full h-8 px-1.5 rounded border border-[#dfe1e6] bg-white text-xs"><option value="work" ${r.tab_type !== 'other' ? 'selected' : ''}>Công việc</option><option value="other" ${r.tab_type === 'other' ? 'selected' : ''}>Khác</option></select></td>
+            <td class="py-2 px-2.5"><select onchange="updateDraftRule('${safeId}','col',this.value)" class="w-full h-8 px-1.5 rounded border border-[#dfe1e6] bg-white text-xs">${COLUMNS.map(col => `<option value="${col.id}" ${(r.col || 'today') === col.id ? 'selected' : ''}>${escapeHtml(col.title)}</option>`).join('')}</select></td>
+            <td class="py-2 px-2.5 text-center"><button type="button" onclick="deleteDraftRule('${safeId}')" class="px-2 py-1 rounded hover:bg-[#EB5A46]/15 text-[#c9372c] font-bold cursor-pointer">✕</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+    window.updateDraftRule = (gid, f, v) => { if (draftGroupRules[gid]) draftGroupRules[gid][f] = v; };
+    window.deleteDraftRule = (gid) => { delete draftGroupRules[gid]; renderGroupRulesTable(); };
+    window.addGroupRuleManual = () => {
+      const gid = document.getElementById('gm-new-id').value.trim();
+      if (!gid) return showToast('Vui lòng nhập ID nhóm Zalo');
+      draftGroupRules[gid] = { show: true, name: document.getElementById('gm-new-name').value.trim(), tab_type: 'work', col: 'today' };
+      document.getElementById('gm-new-id').value = ''; document.getElementById('gm-new-name').value = '';
+      renderGroupRulesTable();
+    };
+    window.saveGroupRulesFromModal = () => {
+      setGroupRules(draftGroupRules);
+      setHideUnlistedSetting(document.getElementById('gm-hide-unlisted').checked);
+      rebuildVisibleCardsFromAll(); renderAll(); closeGroupManagerModal();
+      showToast('Đã lưu & áp dụng cấu hình nhóm');
+    };
+
+    // ==============================================
+    // SUPABASE & N8N
+    // ==============================================
+    function cleanUrl(raw) {
+      if (!raw) return '';
+      const s = String(raw).trim();
+      const mdMatch = s.match(/\((https?:\/\/[^)]+)\)/);
+      if (mdMatch) return mdMatch[1].trim();
+      return (s.includes('](') ? s.split('](')[0] : s).trim().replace(/\/+$/, '');
+    }
+    function getConfig() {
+      try {
+        const cfg = JSON.parse(localStorage.getItem('gma_trello_cfg') || '{}');
+        return { url: cleanUrl(cfg.url), key: (cfg.key || '').trim(), webhook: cleanUrl(cfg.webhook) };
+      } catch { return { url: '', key: '', webhook: '' }; }
+    }
+    function setSyncStatus(mode, text) {
+      const dot = document.getElementById('sync-status-dot');
+      const label = document.getElementById('sync-status-text');
+      if (!dot || !label) return;
+      label.textContent = text;
+      dot.style.backgroundColor = mode === 'live' ? '#61BD4F' : mode === 'loading' ? '#00C2E0' : mode === 'error' ? '#EB5A46' : '#FF9F1A';
+    }
+    function formatTimeLabel(isoStr) {
+      if (!isoStr) return '--:--';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 10);
+      const hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+      if (d.toDateString() === new Date().toDateString()) return `${hh}:${mm}`;
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${hh}:${mm}`;
+    }
+    function normalizeSource(src) {
+      const s = String(src || '').toLowerCase();
+      if (s.includes('mail') || s.includes('gmail')) return 'mail';
+      if (s.includes('erp')) return 'erp';
+      return 'zalo';
+    }
+    function normalizeColumn(col) { return COLUMNS.some(c => c.id === col) ? col : 'today'; }
+
+    function mapSupabaseRowToCard(row, index) {
+      const source = normalizeSource(row.source);
+      const col = normalizeColumn(row.column_id || row.col || (row.priority === 'urgent' ? 'action' : 'today'));
+      const sourceLabel = source === 'erp' ? 'ERP-Clone' : (source === 'mail' ? 'Mail' : 'Zalo');
+      const labels = [sourceLabel];
+      if (row.priority === 'urgent') labels.push('Gấp');
+      if (col === 'done') labels.push('Hoàn tất');
+      const rawSender = String(row.sender || sourceLabel);
+      const isDone = col === 'done';
+      const isUrgent = row.priority === 'urgent' || col === 'action';
+      return {
+        id: row.external_id || (row.id ? `SB-${row.id}` : `LIVE-${index + 1}`),
+        dbId: row.id ?? null, isLive: true, col, source, tab_type: row.tab_type || 'work',
+        title: String(row.title || row.content || 'Thông báo mới').trim(),
+        sender: rawSender, rawSender, groupId: extractGroupId(rawSender),
+        avatars: [source === 'erp' ? 'ER' : (source === 'mail' ? 'ML' : 'ZL')],
+        labels, time: formatTimeLabel(row.created_at),
+        due: isDone ? 'Đã xong' : (isUrgent ? 'Cần xử lý gấp' : 'Hôm nay'),
+        dueType: isDone ? 'done' : (isUrgent ? 'overdue' : 'today'),
+        desc: String(row.content || row.description || row.title || '').trim(),
+        checklist: [], comments: [], attachments: 0, link: row.link || row.url || '#'
+      };
+    }
+
+    async function fetchNotificationsFromSupabase(silent = true) {
+      const cfg = getConfig();
+      if (!cfg.url || !cfg.key) {
+        isLiveMode = false; allCards = [...SAMPLE_CARDS]; rebuildVisibleCardsFromAll(); renderAll();
+        setSyncStatus('demo', 'Demo (chưa cấu hình Supabase)'); return;
+      }
+      setSyncStatus('loading', 'Đang đồng bộ Supabase...');
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/unified_notifications?select=*&order=created_at.desc&limit=100`, {
+          headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        allCards = rows.map(mapSupabaseRowToCard);
+        isLiveMode = true;
+        rebuildVisibleCardsFromAll();
+        setSyncStatus('live', `Live: ${cards.length}/${rows.length} thẻ`);
+        if (!silent) showToast(`Đã đồng bộ ${rows.length} thẻ từ Supabase`);
+        renderAll();
+      } catch (err) {
+        isLiveMode = false;
+        setSyncStatus('error', 'Lỗi Supabase (đang hiện mẫu)');
+        if (!silent) showToast(`Không tải được Supabase: ${err.message}`);
+      }
+    }
+
+    async function syncCardColumnToSupabase(card, newCol) {
+      if (!card?.isLive || card.dbId == null) return;
+      const cfg = getConfig();
+      if (!cfg.url || !cfg.key) return;
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/unified_notifications?id=eq.${encodeURIComponent(card.dbId)}`, {
+          method: 'PATCH',
+          headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ column_id: newCol })
+        });
+        if (!res.ok) showToast('Đã chuyển trên máy (kiểm tra quyền UPDATE RLS trên Supabase)');
+      } catch {}
+    }
+
+    // ==============================================
+    // RENDER KANBAN & TABLE
+    // ==============================================
+    function getFilteredCards() {
+      const q = (document.getElementById('search-input').value || document.getElementById('search-input-mobile').value || '').trim().toLowerCase();
+      return cards.filter(c => {
+        if (activeFilter === 'work' && c.tab_type !== 'work') return false;
+        if ((activeFilter === 'zalo' || activeFilter === 'mail' || activeFilter === 'erp') && c.source !== activeFilter) return false;
+        if (q) {
+          return c.title.toLowerCase().includes(q) || c.sender.toLowerCase().includes(q) || String(c.id).toLowerCase().includes(q) || c.desc.toLowerCase().includes(q);
+        }
+        return true;
+      });
+    }
+
+    function dueBadgeClass(dueType) {
+      if (dueType === 'done') return 'bg-[#61BD4F] text-white';
+      if (dueType === 'overdue') return 'bg-[#EB5A46] text-white';
+      if (dueType === 'today') return 'bg-[#FF9F1A] text-white';
+      return 'bg-[#ebecf0] text-[#5e6c84]';
+    }
+
+    function renderKanban() {
+      const board = document.getElementById('kanban-view');
+      const visible = getFilteredCards();
+      board.innerHTML = COLUMNS.map(col => {
+        const listCards = visible.filter(c => c.col === col.id);
+        return `
+          <div class="trello-list flex flex-col shrink-0 shadow-sm"
+               ondragover="onDragOver(event, this)" ondragleave="onDragLeave(this)" ondrop="onDrop(event, '${col.id}', this)">
+            <div class="px-3 pt-2.5 pb-1.5 flex items-center justify-between gap-2 shrink-0">
+              <h2 class="text-[13px] font-bold text-[#172b4d] truncate">${col.title}</h2>
+              <span class="text-[11px] font-semibold text-[#5e6c84] bg-[#dfe1e6] px-1.5 py-0.5 rounded-full">${listCards.length}</span>
+            </div>
+            <div class="px-2 pb-1 space-y-2 overflow-y-auto col-scroll flex-1">
+              ${listCards.map(c => {
+                const safeId = escapeHtml(c.id);
+                const isSelected = selectedCardIds.has(String(c.id));
+                return `
+                  <article draggable="true" ondragstart="onDragStart(event, '${safeId}')" ondragend="onDragEnd(this)"
+                           onclick="openCardModal('${safeId}')"
+                           class="trello-card p-2.5 cursor-pointer select-none ${isSelected ? 'selected' : ''}">
+                    <div class="flex items-start justify-between gap-1.5 mb-1.5">
+                      <div class="flex flex-wrap gap-1 flex-1 min-w-0">
+                        ${c.labels.map(lbl => `<span title="${escapeHtml(lbl)}" class="inline-flex items-center h-2 min-w-[34px] rounded-full" style="background-color: ${LABEL_COLORS[lbl] || '#6b778c'};"></span>`).join('')}
+                      </div>
+                      <input type="checkbox" title="Tick để ẩn nhanh" ${isSelected ? 'checked' : ''}
+                             onclick="event.stopPropagation()"
+                             onchange="toggleSelectCard('${safeId}', this.checked)"
+                             class="w-3.5 h-3.5 shrink-0 cursor-pointer accent-[#0079BF]" />
+                    </div>
+                    <div class="text-[13px] font-medium text-[#172b4d] leading-snug mb-1 break-words">${escapeHtml(c.title)}</div>
+                    ${c.sender ? `<div class="text-[11px] text-[#5e6c84] mb-2 truncate" title="${escapeHtml(c.sender)}">${escapeHtml(c.sender)}</div>` : ''}
+                    <div class="flex items-center justify-between gap-2 pt-0.5">
+                      <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] text-[11px] font-medium ${dueBadgeClass(c.dueType)}">${escapeHtml(c.due || '')}</span>
+                      <div class="flex -space-x-1 shrink-0">
+                        ${c.avatars.map(av => `<span class="w-6 h-6 rounded-full text-[9px] font-bold text-white flex items-center justify-center border border-white" style="background-color: ${AVATAR_COLORS[av] || '#5e6c84'};">${escapeHtml(av)}</span>`).join('')}
+                      </div>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+            <div class="p-2 pt-1 shrink-0">
+              <div id="add-form-${col.id}" class="hidden space-y-1.5">
+                <textarea id="add-input-${col.id}" rows="2" placeholder="Nhập tiêu đề cho thẻ này..." class="w-full p-2 rounded-[6px] bg-white shadow-sm text-xs resize-none"></textarea>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="submitInlineCard('${col.id}')" class="h-7 px-3 rounded-[4px] bg-[#0079BF] text-white text-xs font-semibold cursor-pointer">Thêm thẻ</button>
+                  <button type="button" onclick="toggleInlineAdd('${col.id}', false)" class="h-7 px-2 rounded-[4px] hover:bg-[#dfe1e6] text-xs font-semibold cursor-pointer">✕</button>
+                </div>
+              </div>
+              <button id="add-btn-${col.id}" type="button" onclick="toggleInlineAdd('${col.id}', true)" class="w-full h-8 px-2 rounded-[6px] hover:bg-[#dadbe2] text-[#5e6c84] text-xs font-medium flex items-center gap-1.5 cursor-pointer">+ Thêm thẻ khác...</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTable() {
+      const visible = getFilteredCards();
+      document.getElementById('table-count').textContent = `${visible.length} thẻ thông báo`;
+      const tbody = document.getElementById('table-tbody');
+      tbody.innerHTML = visible.map(c => {
+        const colName = COLUMNS.find(x => x.id === c.col)?.title || c.col;
+        const srcColor = c.source === 'zalo' ? '#0079BF' : (c.source === 'mail' ? '#EB5A46' : '#C377E0');
+        const safeId = escapeHtml(c.id);
+        const isSelected = selectedCardIds.has(String(c.id));
+        return `
+          <tr onclick="openCardModal('${safeId}')" class="hover:bg-[#f4f5f7] cursor-pointer ${isSelected ? 'bg-[#f0f7ff]' : ''}">
+            <td class="py-2.5 px-3 text-center" onclick="event.stopPropagation()">
+              <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelectCard('${safeId}', this.checked)" class="w-3.5 h-3.5 cursor-pointer accent-[#0079BF]" />
+            </td>
+            <td class="py-2.5 px-3 font-mono text-xs text-[#5e6c84]">${escapeHtml(c.time)}</td>
+            <td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold text-white" style="background-color:${srcColor}">${c.source === 'erp' ? 'ERP-Clone' : (c.source === 'mail' ? 'Mail' : 'Zalo')}</span></td>
+            <td class="py-2.5 px-3 font-medium text-[#172b4d]">${escapeHtml(c.sender)}</td>
+            <td class="py-2.5 px-3"><div class="font-semibold text-[#172b4d]">${escapeHtml(c.title)}</div><div class="text-xs text-[#5e6c84] line-clamp-1">${escapeHtml(c.desc)}</div></td>
+            <td class="py-2.5 px-3 text-xs font-medium text-[#42526e]">${escapeHtml(colName)}</td>
+            <td class="py-2.5 px-3 text-right"><button type="button" onclick="event.stopPropagation(); openCardModal('${safeId}')" class="px-2 py-1 rounded bg-[#ebecf0] text-[11px] font-semibold cursor-pointer">Mở</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Handlers
+    window.toggleInlineAdd = (colId, show) => {
+      document.getElementById(`add-form-${colId}`).classList.toggle('hidden', !show);
+      document.getElementById(`add-btn-${colId}`).classList.toggle('hidden', show);
+      if (show) document.getElementById(`add-input-${colId}`).focus();
+    };
+    window.submitInlineCard = (colId) => {
+      const input = document.getElementById(`add-input-${colId}`);
+      const title = input.value.trim(); if (!title) return;
+      const now = new Date();
+      allCards.unshift({
+        id: `GMA-${101 + allCards.length}`, col: colId, source: colId === 'erp' ? 'erp' : 'zalo', tab_type: 'work',
+        title, sender: 'Ghi chú điều hành', rawSender: 'Ghi chú điều hành', groupId: null, avatars: ['SB'],
+        labels: [colId === 'erp' ? 'ERP-Clone' : 'Zalo'], time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+        due: colId === 'done' ? 'Đã xong' : 'Hôm nay', dueType: colId === 'done' ? 'done' : 'today',
+        desc: '', checklist: [], comments: [], attachments: 0, link: '#'
+      });
+      input.value = ''; toggleInlineAdd(colId, false); rebuildVisibleCardsFromAll(); renderAll();
+    };
+    window.onDragStart = (e, id) => { draggedId = id; e.dataTransfer.setData('text/plain', id); setTimeout(() => e.target.classList.add('dragging'), 0); };
+    window.onDragEnd = (el) => el.classList.remove('dragging');
+    window.onDragOver = (e, colEl) => { e.preventDefault(); colEl.classList.add('drag-over'); };
+    window.onDragLeave = (colEl) => colEl.classList.remove('drag-over');
+    window.onDrop = (e, colId, colEl) => {
+      e.preventDefault(); colEl.classList.remove('drag-over');
+      const id = draggedId || e.dataTransfer.getData('text/plain'); draggedId = null;
+      const card = allCards.find(c => String(c.id) === String(id));
+      if (!card || card.col === colId) return;
+      card.col = colId;
+      if (colId === 'done') { card.dueType = 'done'; card.due = 'Đã xong'; }
+      rebuildVisibleCardsFromAll(); renderAll(); syncCardColumnToSupabase(card, colId);
+    };
+
+    window.openCardModal = (id) => {
+      const c = cards.find(x => String(x.id) === String(id)); if (!c) return;
+      activeCardId = c.id;
+      document.getElementById('modal-title-input').value = c.title;
+      document.getElementById('modal-col-select').value = c.col;
+      document.getElementById('modal-id-badge').textContent = c.id;
+      document.getElementById('modal-desc').value = c.desc;
+      document.getElementById('modal-sender').textContent = c.sender;
+      document.getElementById('modal-time').textContent = c.time;
+      document.getElementById('modal-due').textContent = c.due || 'Chưa đặt';
+      document.getElementById('modal-labels').innerHTML = c.labels.map(lbl => `<span class="px-2.5 py-0.5 rounded text-xs font-semibold text-white" style="background-color:${LABEL_COLORS[lbl] || '#6b778c'}">${escapeHtml(lbl)}</span>`).join('');
+      renderModalChecklistAndComments(c);
+      const m = document.getElementById('card-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
+    function renderModalChecklistAndComments(c) {
+      const doneCount = c.checklist.filter(x => x.done).length;
+      document.getElementById('modal-check-progress').textContent = `${doneCount}/${c.checklist.length}`;
+      document.getElementById('modal-checklist').innerHTML = c.checklist.map((item, idx) => `
+        <label class="flex items-center gap-2 p-1.5 rounded bg-white border border-[#dfe1e6] cursor-pointer text-xs">
+          <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleModalCheck(${idx}, this.checked)" class="w-3.5 h-3.5 cursor-pointer" />
+          <span class="${item.done ? 'line-through text-[#5e6c84]' : ''}">${escapeHtml(item.text)}</span>
+        </label>
+      `).join('');
+      document.getElementById('modal-comments').innerHTML = c.comments.map(cm => `
+        <div class="bg-white border border-[#dfe1e6] rounded px-2.5 py-1.5 text-xs">
+          <div class="flex justify-between text-[10px] text-[#5e6c84]"><strong>${escapeHtml(cm.by)}</strong><span>${escapeHtml(cm.time)}</span></div>
+          <div>${escapeHtml(cm.text)}</div>
+        </div>
+      `).join('');
+    }
+    window.closeCardModal = () => { const m = document.getElementById('card-modal'); m.classList.add('hidden'); m.classList.remove('flex'); activeCardId = null; };
+    window.moveModalCardColumn = (newCol) => {
+      const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c) return;
+      c.col = newCol; rebuildVisibleCardsFromAll(); renderAll(); syncCardColumnToSupabase(c, newCol);
+    };
+    window.saveModalEdits = () => {
+      const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c) return;
+      c.title = document.getElementById('modal-title-input').value.trim() || c.title;
+      c.desc = document.getElementById('modal-desc').value.trim();
+      rebuildVisibleCardsFromAll(); renderAll(); showToast('Đã lưu thay đổi');
+    };
+    window.markModalDone = () => { moveModalCardColumn('done'); closeCardModal(); };
+    window.openModalLink = () => { const c = cards.find(x => String(x.id) === String(activeCardId)); if (c?.link && /^https?:\/\//.test(c.link)) window.open(c.link, '_blank'); };
+    window.deleteModalCard = function() {
+      const c = allCards.find(x => String(x.id) === String(activeCardId));
+      if (c) addHiddenCardIds([getCardHideKey(c)]);
+      selectedCardIds.delete(String(activeCardId));
+      closeCardModal(); rebuildVisibleCardsFromAll(); renderAll();
+      showToast('Đã ẩn thẻ trên bảng');
+    };
+    window.toggleModalCheck = (idx, checked) => {
+      const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c) return;
+      c.checklist[idx].done = checked; renderModalChecklistAndComments(c); renderAll();
+    };
+    window.addModalChecklistItem = () => {
+      const input = document.getElementById('modal-new-check'); const text = input.value.trim();
+      const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c || !text) return;
+      c.checklist.push({ text, done: false }); input.value = ''; renderModalChecklistAndComments(c); renderAll();
+    };
+    window.addModalComment = () => {
+      const input = document.getElementById('modal-new-comment'); const text = input.value.trim();
+      const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c || !text) return;
+      const now = new Date();
+      c.comments.unshift({ by: 'SB', text, time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` });
+      input.value = ''; renderModalChecklistAndComments(c); renderAll();
+    };
+
+    function buildAiMarkdown() {
+      return ['# Executive Brief', ...cards.map(c => `- [${c.id}] ${c.title} (${c.sender})`)].join('\n');
+    }
+    window.openAiSummaryModal = () => {
+      document.getElementById('ai-meta').textContent = isLiveMode ? `Từ ${cards.length} thẻ đang hiển thị` : 'Dữ liệu mẫu';
+      document.getElementById('ai-body').innerHTML = `<pre class="whitespace-pre-wrap text-xs bg-white p-4 rounded border">${escapeHtml(buildAiMarkdown())}</pre>`;
+      const m = document.getElementById('ai-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
+    window.closeAiSummaryModal = () => { const m = document.getElementById('ai-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+    window.copyAiMarkdown = () => { navigator.clipboard?.writeText(buildAiMarkdown()); showToast('Đã sao chép Markdown'); };
+    window.triggerN8nWebhook = async () => {
+      const cfg = getConfig();
+      if (!cfg.webhook) return showToast('Chưa cấu hình Webhook n8n');
+      await fetch(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ markdown: buildAiMarkdown() }) });
+      showToast('Đã gửi tới n8n');
+    };
+
+    window.setBoardTheme = (hex) => { document.documentElement.style.setProperty('--board-bg', hex); document.getElementById('current-theme-dot').style.backgroundColor = hex; localStorage.setItem('gma_trello_theme', hex); };
+    window.toggleThemeMenu = () => document.getElementById('theme-menu').classList.toggle('hidden');
+    window.setView = (view) => {
+      currentView = view;
+      document.getElementById('kanban-view').classList.toggle('hidden', view !== 'kanban');
+      document.getElementById('table-view').classList.toggle('hidden', view === 'kanban');
+      renderAll();
+    };
+    window.toggleViewDropdown = () => setView(currentView === 'kanban' ? 'table' : 'kanban');
+    window.toggleStar = () => { isStarred = !isStarred; const i = document.getElementById('star-icon'); i.setAttribute('fill', isStarred ? '#f2d600' : 'none'); };
+    window.openConfigModal = () => { const cfg = getConfig(); document.getElementById('cfg-url').value = cfg.url; document.getElementById('cfg-key').value = cfg.key; document.getElementById('cfg-webhook').value = cfg.webhook; const m = document.getElementById('config-modal'); m.classList.remove('hidden'); m.classList.add('flex'); };
+    window.closeConfigModal = () => { const m = document.getElementById('config-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+    window.saveConfig = () => {
+      localStorage.setItem('gma_trello_cfg', JSON.stringify({ url: cleanUrl(document.getElementById('cfg-url').value), key: document.getElementById('cfg-key').value.trim(), webhook: cleanUrl(document.getElementById('cfg-webhook').value) }));
+      closeConfigModal(); fetchNotificationsFromSupabase(false);
+    };
+    window.openQuickAddModal = () => { const m = document.getElementById('quick-add-modal'); m.classList.remove('hidden'); m.classList.add('flex'); };
+    window.closeQuickAddModal = () => { const m = document.getElementById('quick-add-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+    window.submitQuickAdd = () => {
+      const title = document.getElementById('qa-title').value.trim(); if (!title) return;
+      const col = document.getElementById('qa-col').value, source = document.getElementById('qa-source').value, sender = document.getElementById('qa-sender').value.trim() || 'Ghi chú điều hành';
+      allCards.unshift({ id: `GMA-${101 + allCards.length}`, col, source, tab_type: 'work', title, sender, rawSender: sender, groupId: extractGroupId(sender), avatars: ['SB'], labels: [source.toUpperCase()], time: 'Vừa xong', due: 'Hôm nay', dueType: 'today', desc: '', checklist: [], comments: [], attachments: 0, link: '#' });
+      document.getElementById('qa-title').value = ''; closeQuickAddModal(); rebuildVisibleCardsFromAll(); renderAll();
+    };
+
+    function renderAll() { renderKanban(); renderTable(); syncBulkActionBar(); }
+
+    document.querySelectorAll('.source-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter;
+        document.querySelectorAll('.source-pill').forEach(b => b.classList.toggle('active', b.dataset.filter === activeFilter));
+        renderAll();
+      });
+    });
+
+    ['search-input', 'search-input-mobile'].forEach(id => {
+      document.getElementById(id).addEventListener('input', (e) => {
+        const other = id === 'search-input' ? 'search-input-mobile' : 'search-input';
+        document.getElementById(other).value = e.target.value;
+        renderAll();
+      });
+    });
+
+    const savedTheme = localStorage.getItem('gma_trello_theme');
+    if (savedTheme) setBoardTheme(savedTheme);
+    rebuildVisibleCardsFromAll();
+    renderAll();
+    fetchNotificationsFromSupabase(true);
+    setInterval(() => { if (!document.hidden) fetchNotificationsFromSupabase(true); }, 15000);
   </script>
 </body>
 </html>
