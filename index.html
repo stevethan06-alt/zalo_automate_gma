@@ -29,6 +29,8 @@
     .col-scroll::-webkit-scrollbar { width: 6px; }
     .col-scroll::-webkit-scrollbar-track { background: transparent; }
     .col-scroll::-webkit-scrollbar-thumb { background: rgba(9, 30, 66, 0.18); border-radius: 9999px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .trello-card {
       background: #ffffff;
       border-radius: 8px;
@@ -49,7 +51,7 @@
       border-radius: 10px;
       width: 280px;
       min-width: 280px;
-      max-height: calc(100vh - 134px);
+      max-height: calc(100vh - 178px);
     }
     .trello-list.drag-over {
       background: #dfe1e6;
@@ -63,6 +65,17 @@
     }
     .trello-btn:hover { background: rgba(255, 255, 255, 0.32); }
     .trello-btn.active { background: rgba(255, 255, 255, 0.92); color: #172b4d; }
+    .project-tab {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      transition: all 0.15s ease;
+    }
+    .project-tab:hover { background: rgba(255, 255, 255, 0.3); }
+    .project-tab.active {
+      background: #ffffff;
+      color: #172b4d;
+      box-shadow: 0 1px 2px rgba(9, 30, 66, 0.2);
+    }
   </style>
 </head>
 <body class="flex flex-col overflow-hidden text-[#172b4d]">
@@ -120,6 +133,13 @@
         </svg>
       </button>
 
+      <button type="button" onclick="openProjectManagerModal()" title="Quản lý Dự án" class="trello-btn h-8 px-2.5 rounded-[4px] flex items-center gap-1 text-xs font-semibold cursor-pointer">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/>
+        </svg>
+        <span class="hidden sm:inline">Dự án</span>
+      </button>
+
       <button type="button" onclick="openGroupManagerModal()" title="Quản lý & lọc Nhóm Zalo" class="trello-btn h-8 px-2.5 rounded-[4px] flex items-center gap-1 text-xs font-semibold cursor-pointer">
         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -157,7 +177,7 @@
   <!-- Sub-header -->
   <div style="background-color: var(--subbar-bg);" class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
     <div class="flex flex-wrap items-center gap-2 min-w-0">
-      <h1 class="text-white font-bold text-sm sm:text-base tracking-tight truncate">GMA • Trung tâm Điều hành (Zalo + Mail + ERP)</h1>
+      <h1 id="board-title" class="text-white font-bold text-sm sm:text-base tracking-tight truncate">GMA • Trung tâm Điều hành (Zalo + Mail + ERP)</h1>
       <button id="star-btn" type="button" onclick="toggleStar()" title="Đánh dấu yêu thích" class="trello-btn h-7 w-7 rounded-[4px] flex items-center justify-center cursor-pointer">
         <svg id="star-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
@@ -184,8 +204,17 @@
     </div>
   </div>
 
+  <!-- Project Tabs Bar -->
+  <div style="background-color: var(--subbar-bg);" class="px-3 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 border-b border-white/10">
+    <span class="text-[11px] font-semibold text-white/80 shrink-0 mr-1">Dự án:</span>
+    <div id="project-tabs" class="flex items-center gap-1.5 shrink-0"></div>
+    <button type="button" onclick="openProjectManagerModal()" class="project-tab h-7 px-2.5 rounded-[4px] text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer">
+      <span>+ Dự án</span>
+    </button>
+  </div>
+
   <!-- Mobile Filter Bar -->
-  <div class="xl:hidden px-3 pb-2 flex flex-wrap items-center gap-1.5 shrink-0" style="background-color: var(--subbar-bg);">
+  <div class="xl:hidden px-3 py-2 flex flex-wrap items-center gap-1.5 shrink-0" style="background-color: var(--subbar-bg);">
     <input id="search-input-mobile" type="text" placeholder="Tìm nhanh..." class="md:hidden h-7 flex-1 min-w-[140px] px-2.5 rounded-[4px] bg-white/90 text-[#172b4d] text-xs focus:outline-none" />
     <button type="button" data-filter="all" class="source-pill trello-btn active h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">Tất cả</button>
     <button type="button" data-filter="work" class="source-pill trello-btn h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">Công việc</button>
@@ -210,11 +239,12 @@
               <tr>
                 <th class="py-2.5 px-3 w-10 text-center"><input id="table-select-all" type="checkbox" onclick="toggleTableSelectAll(this.checked)" class="w-3.5 h-3.5 cursor-pointer" /></th>
                 <th class="py-2.5 px-3 w-24">Giờ</th>
-                <th class="py-2.5 px-3 w-28">Nguồn</th>
+                <th class="py-2.5 px-3 w-28">Dự án</th>
+                <th class="py-2.5 px-3 w-24">Nguồn</th>
                 <th class="py-2.5 px-3 min-w-[180px]">Người gửi / Nhóm</th>
-                <th class="py-2.5 px-3 min-w-[280px]">Nội dung</th>
+                <th class="py-2.5 px-3 min-w-[260px]">Nội dung</th>
                 <th class="py-2.5 px-3 w-40">Cột / Trạng thái</th>
-                <th class="py-2.5 px-3 w-24 text-right">Thao tác</th>
+                <th class="py-2.5 px-3 w-20 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody id="table-tbody" class="divide-y divide-[#ebecf0]"></tbody>
@@ -241,6 +271,8 @@
                 <option value="backlog">Tồn đọng / Theo dõi</option>
                 <option value="done">Hoàn thành (Done)</option>
               </select>
+              <span>• dự án</span>
+              <select id="modal-project-select" onchange="moveModalCardProject(this.value)" class="bg-[#ebecf0] text-[#172b4d] font-semibold px-2 py-0.5 rounded cursor-pointer"></select>
               <span id="modal-id-badge" class="font-mono text-[11px] px-1.5 py-0.5 bg-[#ebecf0] rounded"></span>
             </div>
           </div>
@@ -297,6 +329,32 @@
     </div>
   </div>
 
+  <!-- Project Manager Modal -->
+  <div id="project-modal" class="fixed inset-0 z-50 hidden items-start justify-center p-3 sm:p-8 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeProjectManagerModal()">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 border-b border-[#dfe1e6] flex items-center justify-between bg-[#f4f5f7]">
+        <div>
+          <h3 class="text-sm font-bold">Quản lý Dự án (Tab riêng)</h3>
+          <p class="text-[11px] text-[#5e6c84] mt-0.5">Mỗi dự án sẽ có 1 tab riêng để dễ lọc và theo dõi.</p>
+        </div>
+        <button type="button" onclick="closeProjectManagerModal()" class="p-1.5 rounded hover:bg-[#dfe1e6] cursor-pointer">✕</button>
+      </div>
+      <div class="p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-2 bg-[#f4f5f7] border border-[#dfe1e6] rounded-md p-2.5 text-xs">
+          <input id="pm-new-name" type="text" placeholder="Nhập tên dự án (vd: The Grand Manhattan, Tháp A, Bản Việt...)"
+            class="h-8 flex-1 px-2.5 rounded bg-white border border-[#dfe1e6] focus:outline-none focus:ring-2 focus:ring-[#0079BF]"
+            onkeydown="if(event.key==='Enter') addProject()" />
+          <button type="button" onclick="addProject()" class="h-8 px-3.5 rounded bg-[#0079BF] hover:bg-[#026aa7] text-white font-semibold cursor-pointer shrink-0">+ Tạo tab</button>
+        </div>
+        <div id="pm-list" class="space-y-2 max-h-[45vh] overflow-y-auto"></div>
+      </div>
+      <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex items-center justify-between text-xs">
+        <span id="pm-summary" class="text-[#5e6c84]">0 dự án</span>
+        <button type="button" onclick="closeProjectManagerModal()" class="h-8 px-3.5 rounded bg-[#172b4d] text-white font-semibold cursor-pointer">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- AI Modal -->
   <div id="ai-modal" class="fixed inset-0 z-50 hidden items-start justify-center p-3 sm:p-8 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeAiSummaryModal()">
     <div class="bg-[#f4f5f7] rounded-lg shadow-2xl w-full max-w-3xl overflow-hidden my-auto">
@@ -319,10 +377,10 @@
   </div>
 
   <!-- Config Modal -->
-  <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55" onclick="if(event.target===this) closeConfigModal()">
+   <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55" onclick="if(event.target===this) closeConfigModal()">
     <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
       <div class="px-5 py-3.5 border-b border-[#dfe1e6] flex items-center justify-between">
-        <h3 class="text-sm font-bold">Cấu hình Supabase &amp; Webhook n8n</h3>
+        <h3 class="text-sm font-bold">Cấu hình Supabase, Webhook n8n &amp; AI</h3>
         <button type="button" onclick="closeConfigModal()" class="p-1 rounded hover:bg-[#ebecf0] cursor-pointer">✕</button>
       </div>
       <div class="p-5 space-y-3 text-xs">
@@ -338,7 +396,29 @@
           <label class="block font-semibold mb-1">n8n Summary Webhook URL</label>
           <input id="cfg-webhook" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
         </div>
+        <div>
+          <label class="block font-semibold mb-1">AI Provider</label>
+          <select id="cfg-ai-provider" class="w-full h-9 px-2.5 rounded border border-[#dfe1e6] bg-white">
+            <option value="n8n">Qua Webhook n8n</option>
+            <option value="groq">Groq API</option>
+            <option value="gemini">Gemini REST API</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">AI API Key</label>
+          <input id="cfg-ai-key" type="password" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Model AI</label>
+          <input id="cfg-ai-model" type="text" placeholder="gemini-2.5-flash hoặc llama-3.3-70b-versatile" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
+        </div>
       </div>
+      <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex justify-end gap-2">
+        <button type="button" onclick="closeConfigModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Hủy</button>
+        <button type="button" onclick="saveConfig()" class="h-8 px-3.5 rounded bg-[#519839] text-white text-xs font-semibold cursor-pointer">Lưu &amp; Đồng bộ</button>
+      </div>
+    </div>
+  </div>
       <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex justify-end gap-2">
         <button type="button" onclick="closeConfigModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Hủy</button>
         <button type="button" onclick="saveConfig()" class="h-8 px-3.5 rounded bg-[#519839] text-white text-xs font-semibold cursor-pointer">Lưu &amp; Đồng bộ</button>
@@ -348,7 +428,7 @@
 
   <!-- Group Manager Modal -->
   <div id="group-modal" class="fixed inset-0 z-50 hidden items-start justify-center p-3 sm:p-8 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeGroupManagerModal()">
-    <div class="bg-white rounded-lg shadow-2xl w-full max-w-3xl overflow-hidden my-auto">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-4xl overflow-hidden my-auto">
       <div class="px-5 py-3.5 border-b border-[#dfe1e6] flex items-center justify-between bg-[#f4f5f7]">
         <div>
           <h3 class="text-sm font-bold">Quản lý &amp; Phân loại Nhóm Zalo</h3>
@@ -371,11 +451,12 @@
             <thead class="bg-[#f4f5f7] border-b border-[#dfe1e6] text-[11px] font-bold uppercase text-[#5e6c84] sticky top-0">
               <tr>
                 <th class="py-2 px-2.5 w-14 text-center">Hiện</th>
-                <th class="py-2 px-2.5 min-w-[155px]">ID nhóm</th>
-                <th class="py-2 px-2.5 min-w-[175px]">Tên hiển thị</th>
+                <th class="py-2 px-2.5 min-w-[145px]">ID nhóm</th>
+                <th class="py-2 px-2.5 min-w-[165px]">Tên hiển thị</th>
+                <th class="py-2 px-2.5 w-36">Dự án</th>
                 <th class="py-2 px-2.5 w-28">Loại</th>
-                <th class="py-2 px-2.5 w-40">Cột mặc định</th>
-                <th class="py-2 px-2.5 w-14 text-center">Xóa</th>
+                <th class="py-2 px-2.5 w-36">Cột mặc định</th>
+                <th class="py-2 px-2.5 w-12 text-center">Xóa</th>
               </tr>
             </thead>
             <tbody id="gm-tbody" class="divide-y divide-[#ebecf0]"></tbody>
@@ -406,14 +487,8 @@
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="block font-semibold mb-1">Cột</label>
-            <select id="qa-col" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white">
-              <option value="action">Cần xử lý (Action Items)</option>
-              <option value="today">Hôm nay (Zalo &amp; Mail)</option>
-              <option value="erp">Chờ duyệt / ERP-Clone</option>
-              <option value="backlog">Tồn đọng / Theo dõi</option>
-              <option value="done">Hoàn thành (Done)</option>
-            </select>
+            <label class="block font-semibold mb-1">Dự án</label>
+            <select id="qa-project" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white"></select>
           </div>
           <div>
             <label class="block font-semibold mb-1">Nguồn</label>
@@ -424,9 +499,21 @@
             </select>
           </div>
         </div>
-        <div>
-          <label class="block font-semibold mb-1">Người gửi / Nhóm</label>
-          <input id="qa-sender" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6]" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold mb-1">Cột</label>
+            <select id="qa-col" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white">
+              <option value="action">Cần xử lý (Action Items)</option>
+              <option value="today">Hôm nay (Zalo &amp; Mail)</option>
+              <option value="erp">Chờ duyệt / ERP-Clone</option>
+              <option value="backlog">Tồn đọng / Theo dõi</option>
+              <option value="done">Hoàn thành (Done)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Người gửi / Nhóm</label>
+            <input id="qa-sender" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6]" />
+          </div>
         </div>
       </div>
       <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex justify-end gap-2">
@@ -457,9 +544,13 @@
       'ZL': '#0079BF', 'ML': '#EB5A46'
     };
 
+    const DEFAULT_PROJECTS = [
+      { id: 'gma', name: 'GMA' }
+    ];
+
     const SAMPLE_CARDS = [
       {
-        id: 'GMA-101', col: 'action', source: 'zalo', tab_type: 'work',
+        id: 'GMA-101', col: 'action', source: 'zalo', tab_type: 'work', projectId: 'gma',
         title: 'Bố trí cẩu tháp hạ xe kính 10+10mm tầng 18 Tháp A',
         sender: 'Nhà thầu phụ Bản Việt', rawSender: 'Nhà thầu phụ Bản Việt', groupId: null,
         avatars: ['BV', 'SB'], labels: ['Zalo', 'Gấp'], time: '12:41', due: '14:15 Hôm nay', dueType: 'overdue',
@@ -472,6 +563,7 @@
     let selectedCardIds = new Set();
     let isLiveMode = false;
     let activeFilter = 'all';
+    let activeProjectId = 'all';
     let currentView = 'kanban';
     let draggedId = null;
     let activeCardId = null;
@@ -496,6 +588,153 @@
         setTimeout(() => el.remove(), 220);
       }, 2600);
     }
+
+    // ==============================================
+    // QUẢN LÝ DỰ ÁN & TAB RIÊNG
+    // ==============================================
+    function getProjects() {
+      try {
+        const list = JSON.parse(localStorage.getItem('gma_projects') || 'null');
+        if (Array.isArray(list)) return list;
+      } catch {}
+      return [...DEFAULT_PROJECTS];
+    }
+
+    function setProjects(list) {
+      localStorage.setItem('gma_projects', JSON.stringify(list));
+    }
+
+    function getCardProjectMap() {
+      try { return JSON.parse(localStorage.getItem('gma_card_projects') || '{}') || {}; }
+      catch { return {}; }
+    }
+
+    function setCardProject(cardKey, projectId) {
+      const map = getCardProjectMap();
+      if (!projectId) delete map[cardKey];
+      else map[cardKey] = projectId;
+      localStorage.setItem('gma_card_projects', JSON.stringify(map));
+    }
+
+    function getProjectName(projectId) {
+      if (!projectId) return 'Chưa phân loại';
+      const found = getProjects().find(p => p.id === projectId);
+      return found ? found.name : 'Chưa phân loại';
+    }
+
+    function renderProjectTabs() {
+      const projects = getProjects();
+      if (activeProjectId !== 'all' && !projects.some(p => p.id === activeProjectId)) {
+        activeProjectId = 'all';
+      }
+      const box = document.getElementById('project-tabs');
+      const allTabActive = activeProjectId === 'all' ? 'active' : '';
+      let html = `<button type="button" onclick="selectProjectTab('all')" class="project-tab ${allTabActive} h-7 px-2.5 rounded-[4px] text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer">
+        <span>Tất cả</span>
+        <span class="px-1.5 py-0.2 rounded-full text-[10px] ${activeProjectId === 'all' ? 'bg-[#ebecf0] text-[#172b4d]' : 'bg-black/20 text-white'}">${cards.length}</span>
+      </button>`;
+
+      html += projects.map(p => {
+        const count = cards.filter(c => c.projectId === p.id).length;
+        const isActive = activeProjectId === p.id;
+        return `<button type="button" onclick="selectProjectTab('${escapeHtml(p.id)}')" class="project-tab ${isActive ? 'active' : ''} h-7 px-2.5 rounded-[4px] text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer">
+          <span class="truncate max-w-[140px]">${escapeHtml(p.name)}</span>
+          <span class="px-1.5 py-0.2 rounded-full text-[10px] ${isActive ? 'bg-[#ebecf0] text-[#172b4d]' : 'bg-black/20 text-white'}">${count}</span>
+        </button>`;
+      }).join('');
+
+      box.innerHTML = html;
+
+      const boardTitle = document.getElementById('board-title');
+      if (boardTitle) {
+        boardTitle.textContent = activeProjectId === 'all'
+          ? 'Trung tâm Điều hành (Zalo + Mail + ERP)'
+          : `${getProjectName(activeProjectId)} • Bảng Điều hành`;
+      }
+    }
+
+    window.selectProjectTab = (projectId) => {
+      activeProjectId = projectId;
+      selectedCardIds.clear();
+      renderAll();
+    };
+
+    function populateProjectSelect(selectEl, selectedId) {
+      if (!selectEl) return;
+      const projects = getProjects();
+      selectEl.innerHTML = `<option value="">-- Chưa phân loại --</option>` +
+        projects.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === selectedId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('');
+    }
+
+    window.openProjectManagerModal = () => {
+      renderProjectManagerList();
+      const m = document.getElementById('project-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      document.getElementById('pm-new-name').focus();
+    };
+
+    window.closeProjectManagerModal = () => {
+      const m = document.getElementById('project-modal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    };
+
+    function renderProjectManagerList() {
+      const projects = getProjects();
+      document.getElementById('pm-summary').textContent = `${projects.length} dự án`;
+      const listEl = document.getElementById('pm-list');
+      if (!projects.length) {
+        listEl.innerHTML = '<div class="py-6 text-center text-xs text-[#5e6c84]">Chưa có dự án nào. Hãy nhập tên ở trên để tạo tab riêng.</div>';
+        return;
+      }
+      listEl.innerHTML = projects.map(p => {
+        const count = cards.filter(c => c.projectId === p.id).length;
+        const safeId = escapeHtml(p.id);
+        return `
+          <div class="flex items-center gap-2 p-2 rounded border border-[#dfe1e6] bg-white">
+            <input type="text" value="${escapeHtml(p.name)}" onchange="renameProject('${safeId}', this.value)"
+              class="flex-1 h-8 px-2 rounded border border-transparent hover:border-[#dfe1e6] focus:border-[#0079BF] text-xs font-semibold focus:outline-none" />
+            <span class="text-[11px] text-[#5e6c84] px-2 shrink-0">${count} thẻ</span>
+            <button type="button" onclick="selectProjectTab('${safeId}'); closeProjectManagerModal();" class="h-7 px-2.5 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-[11px] font-semibold cursor-pointer shrink-0">Mở tab</button>
+            <button type="button" onclick="deleteProject('${safeId}')" class="h-7 px-2 rounded hover:bg-[#EB5A46]/15 text-[#c9372c] font-bold text-xs cursor-pointer shrink-0" title="Xóa dự án">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.addProject = () => {
+      const input = document.getElementById('pm-new-name');
+      const name = input.value.trim();
+      if (!name) return showToast('Vui lòng nhập tên dự án');
+      const projects = getProjects();
+      const id = 'proj_' + Date.now().toString(36);
+      projects.push({ id, name });
+      setProjects(projects);
+      input.value = '';
+      activeProjectId = id;
+      rebuildVisibleCardsFromAll();
+      renderProjectManagerList();
+      renderAll();
+      showToast(`Đã tạo tab dự án "${name}"`);
+    };
+
+    window.renameProject = (id, newName) => {
+      const name = String(newName || '').trim();
+      if (!name) return renderProjectManagerList();
+      const projects = getProjects().map(p => p.id === id ? { ...p, name } : p);
+      setProjects(projects);
+      renderAll();
+      showToast('Đã đổi tên dự án');
+    };
+
+    window.deleteProject = (id) => {
+      const projects = getProjects().filter(p => p.id !== id);
+      setProjects(projects);
+      if (activeProjectId === id) activeProjectId = 'all';
+      rebuildVisibleCardsFromAll();
+      renderProjectManagerList();
+      renderAll();
+      showToast('Đã xóa tab dự án');
+    };
 
     // ==============================================
     // ẨN THẺ Ở FRONTEND (KHÔNG ĐỤNG SUPABASE)
@@ -596,13 +835,26 @@
 
     function applyGroupRuleToCard(card) {
       const gid = card.groupId || extractGroupId(card.rawSender || card.sender);
-      if (!gid) return { ...card, groupId: null };
+      const cardProjectMap = getCardProjectMap();
+      const manualProjectId = cardProjectMap[getCardHideKey(card)];
+      if (!gid) {
+        return { ...card, groupId: null, projectId: manualProjectId ?? card.projectId ?? '' };
+      }
       const rule = getGroupRules()[gid];
-      if (!rule) return getHideUnlistedSetting() ? null : { ...card, groupId: gid };
+      if (!rule) {
+        return getHideUnlistedSetting() ? null : { ...card, groupId: gid, projectId: manualProjectId ?? card.projectId ?? '' };
+      }
       if (rule.show === false) return null;
       const raw = String(card.rawSender || card.sender || '');
       const displaySender = rule.name && rule.name.trim() ? raw.replace(gid, rule.name.trim()) : raw;
-      return { ...card, groupId: gid, sender: displaySender, tab_type: rule.tab_type || card.tab_type, col: card.col || rule.col || 'today' };
+      return {
+        ...card,
+        groupId: gid,
+        sender: displaySender,
+        tab_type: rule.tab_type || card.tab_type,
+        col: card.col || rule.col || 'today',
+        projectId: manualProjectId ?? rule.projectId ?? card.projectId ?? ''
+      };
     }
 
     function rebuildVisibleCardsFromAll() {
@@ -619,7 +871,7 @@
       allCards.forEach(c => {
         const gid = c.groupId || extractGroupId(c.rawSender || c.sender);
         if (gid && !draftGroupRules[gid]) {
-          draftGroupRules[gid] = { show: true, name: '', tab_type: c.tab_type || 'work', col: c.col || 'today' };
+          draftGroupRules[gid] = { show: true, name: '', projectId: '', tab_type: c.tab_type || 'work', col: c.col || 'today' };
         }
       });
       document.getElementById('gm-hide-unlisted').checked = getHideUnlistedSetting();
@@ -630,19 +882,22 @@
     function renderGroupRulesTable() {
       const tbody = document.getElementById('gm-tbody');
       const ids = Object.keys(draftGroupRules);
+      const projects = getProjects();
       document.getElementById('gm-summary').textContent = `${ids.length} nhóm trong danh sách`;
       if (!ids.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-[#5e6c84]">Chưa phát hiện ID nhóm nào.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-[#5e6c84]">Chưa phát hiện ID nhóm nào.</td></tr>';
         return;
       }
       tbody.innerHTML = ids.map(gid => {
         const r = draftGroupRules[gid];
         const safeId = escapeHtml(gid);
+        const projOptions = `<option value="">-- Chưa gán --</option>` + projects.map(p => `<option value="${escapeHtml(p.id)}" ${r.projectId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('');
         return `
           <tr class="hover:bg-[#f4f5f7]">
             <td class="py-2 px-2.5 text-center"><input type="checkbox" ${r.show !== false ? 'checked' : ''} onchange="updateDraftRule('${safeId}','show',this.checked)" class="w-4 h-4 cursor-pointer" /></td>
             <td class="py-2 px-2.5 font-mono text-[11px] break-all">${safeId}</td>
             <td class="py-2 px-2.5"><input type="text" value="${escapeHtml(r.name || '')}" oninput="updateDraftRule('${safeId}','name',this.value)" class="w-full h-8 px-2 rounded border border-[#dfe1e6] bg-white text-xs" /></td>
+            <td class="py-2 px-2.5"><select onchange="updateDraftRule('${safeId}','projectId',this.value)" class="w-full h-8 px-1.5 rounded border border-[#dfe1e6] bg-white text-xs">${projOptions}</select></td>
             <td class="py-2 px-2.5"><select onchange="updateDraftRule('${safeId}','tab_type',this.value)" class="w-full h-8 px-1.5 rounded border border-[#dfe1e6] bg-white text-xs"><option value="work" ${r.tab_type !== 'other' ? 'selected' : ''}>Công việc</option><option value="other" ${r.tab_type === 'other' ? 'selected' : ''}>Khác</option></select></td>
             <td class="py-2 px-2.5"><select onchange="updateDraftRule('${safeId}','col',this.value)" class="w-full h-8 px-1.5 rounded border border-[#dfe1e6] bg-white text-xs">${COLUMNS.map(col => `<option value="${col.id}" ${(r.col || 'today') === col.id ? 'selected' : ''}>${escapeHtml(col.title)}</option>`).join('')}</select></td>
             <td class="py-2 px-2.5 text-center"><button type="button" onclick="deleteDraftRule('${safeId}')" class="px-2 py-1 rounded hover:bg-[#EB5A46]/15 text-[#c9372c] font-bold cursor-pointer">✕</button></td>
@@ -655,7 +910,8 @@
     window.addGroupRuleManual = () => {
       const gid = document.getElementById('gm-new-id').value.trim();
       if (!gid) return showToast('Vui lòng nhập ID nhóm Zalo');
-      draftGroupRules[gid] = { show: true, name: document.getElementById('gm-new-name').value.trim(), tab_type: 'work', col: 'today' };
+      const defaultProj = activeProjectId !== 'all' ? activeProjectId : '';
+      draftGroupRules[gid] = { show: true, name: document.getElementById('gm-new-name').value.trim(), projectId: defaultProj, tab_type: 'work', col: 'today' };
       document.getElementById('gm-new-id').value = ''; document.getElementById('gm-new-name').value = '';
       renderGroupRulesTable();
     };
@@ -718,6 +974,7 @@
       return {
         id: row.external_id || (row.id ? `SB-${row.id}` : `LIVE-${index + 1}`),
         dbId: row.id ?? null, isLive: true, col, source, tab_type: row.tab_type || 'work',
+        projectId: row.project_id || '',
         title: String(row.title || row.content || 'Thông báo mới').trim(),
         sender: rawSender, rawSender, groupId: extractGroupId(rawSender),
         avatars: [source === 'erp' ? 'ER' : (source === 'mail' ? 'ML' : 'ZL')],
@@ -775,10 +1032,11 @@
     function getFilteredCards() {
       const q = (document.getElementById('search-input').value || document.getElementById('search-input-mobile').value || '').trim().toLowerCase();
       return cards.filter(c => {
+        if (activeProjectId !== 'all' && c.projectId !== activeProjectId) return false;
         if (activeFilter === 'work' && c.tab_type !== 'work') return false;
         if ((activeFilter === 'zalo' || activeFilter === 'mail' || activeFilter === 'erp') && c.source !== activeFilter) return false;
         if (q) {
-          return c.title.toLowerCase().includes(q) || c.sender.toLowerCase().includes(q) || String(c.id).toLowerCase().includes(q) || c.desc.toLowerCase().includes(q);
+          return c.title.toLowerCase().includes(q) || c.sender.toLowerCase().includes(q) || String(c.id).toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || getProjectName(c.projectId).toLowerCase().includes(q);
         }
         return true;
       });
@@ -807,6 +1065,9 @@
               ${listCards.map(c => {
                 const safeId = escapeHtml(c.id);
                 const isSelected = selectedCardIds.has(String(c.id));
+                const projBadge = activeProjectId === 'all' && c.projectId
+                  ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-[#dfe1e6] text-[#172b4d] text-[10px] font-semibold truncate max-w-[110px]">${escapeHtml(getProjectName(c.projectId))}</span>`
+                  : '';
                 return `
                   <article draggable="true" ondragstart="onDragStart(event, '${safeId}')" ondragend="onDragEnd(this)"
                            onclick="openCardModal('${safeId}')"
@@ -814,6 +1075,7 @@
                     <div class="flex items-start justify-between gap-1.5 mb-1.5">
                       <div class="flex flex-wrap gap-1 flex-1 min-w-0">
                         ${c.labels.map(lbl => `<span title="${escapeHtml(lbl)}" class="inline-flex items-center h-2 min-w-[34px] rounded-full" style="background-color: ${LABEL_COLORS[lbl] || '#6b778c'};"></span>`).join('')}
+                        ${projBadge}
                       </div>
                       <input type="checkbox" title="Tick để ẩn nhanh" ${isSelected ? 'checked' : ''}
                              onclick="event.stopPropagation()"
@@ -862,6 +1124,7 @@
               <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelectCard('${safeId}', this.checked)" class="w-3.5 h-3.5 cursor-pointer accent-[#0079BF]" />
             </td>
             <td class="py-2.5 px-3 font-mono text-xs text-[#5e6c84]">${escapeHtml(c.time)}</td>
+            <td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-[#ebecf0] text-[#172b4d] text-[11px] font-semibold">${escapeHtml(getProjectName(c.projectId))}</span></td>
             <td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold text-white" style="background-color:${srcColor}">${c.source === 'erp' ? 'ERP-Clone' : (c.source === 'mail' ? 'Mail' : 'Zalo')}</span></td>
             <td class="py-2.5 px-3 font-medium text-[#172b4d]">${escapeHtml(c.sender)}</td>
             <td class="py-2.5 px-3"><div class="font-semibold text-[#172b4d]">${escapeHtml(c.title)}</div><div class="text-xs text-[#5e6c84] line-clamp-1">${escapeHtml(c.desc)}</div></td>
@@ -882,8 +1145,10 @@
       const input = document.getElementById(`add-input-${colId}`);
       const title = input.value.trim(); if (!title) return;
       const now = new Date();
+      const projId = activeProjectId !== 'all' ? activeProjectId : '';
       allCards.unshift({
         id: `GMA-${101 + allCards.length}`, col: colId, source: colId === 'erp' ? 'erp' : 'zalo', tab_type: 'work',
+        projectId: projId,
         title, sender: 'Ghi chú điều hành', rawSender: 'Ghi chú điều hành', groupId: null, avatars: ['SB'],
         labels: [colId === 'erp' ? 'ERP-Clone' : 'Zalo'], time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
         due: colId === 'done' ? 'Đã xong' : 'Hôm nay', dueType: colId === 'done' ? 'done' : 'today',
@@ -910,6 +1175,7 @@
       activeCardId = c.id;
       document.getElementById('modal-title-input').value = c.title;
       document.getElementById('modal-col-select').value = c.col;
+      populateProjectSelect(document.getElementById('modal-project-select'), c.projectId || '');
       document.getElementById('modal-id-badge').textContent = c.id;
       document.getElementById('modal-desc').value = c.desc;
       document.getElementById('modal-sender').textContent = c.sender;
@@ -939,6 +1205,13 @@
     window.moveModalCardColumn = (newCol) => {
       const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c) return;
       c.col = newCol; rebuildVisibleCardsFromAll(); renderAll(); syncCardColumnToSupabase(c, newCol);
+    };
+    window.moveModalCardProject = (newProjId) => {
+      const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c) return;
+      c.projectId = newProjId;
+      setCardProject(getCardHideKey(c), newProjId);
+      rebuildVisibleCardsFromAll(); renderAll();
+      showToast(`Đã chuyển thẻ sang dự án "${getProjectName(newProjId)}"`);
     };
     window.saveModalEdits = () => {
       const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c) return;
@@ -973,10 +1246,13 @@
     };
 
     function buildAiMarkdown() {
-      return ['# Executive Brief', ...cards.map(c => `- [${c.id}] ${c.title} (${c.sender})`)].join('\n');
+      const target = getFilteredCards();
+      const title = activeProjectId === 'all' ? 'Executive Brief (Tất cả dự án)' : `Executive Brief — Dự án: ${getProjectName(activeProjectId)}`;
+      return [`# ${title}`, ...target.map(c => `- [${c.id}] ${c.title} (${c.sender})`)].join('\n');
     }
     window.openAiSummaryModal = () => {
-      document.getElementById('ai-meta').textContent = isLiveMode ? `Từ ${cards.length} thẻ đang hiển thị` : 'Dữ liệu mẫu';
+      const target = getFilteredCards();
+      document.getElementById('ai-meta').textContent = isLiveMode ? `Từ ${target.length} thẻ đang hiển thị` : `Dữ liệu mẫu (${target.length} thẻ)`;
       document.getElementById('ai-body').innerHTML = `<pre class="whitespace-pre-wrap text-xs bg-white p-4 rounded border">${escapeHtml(buildAiMarkdown())}</pre>`;
       const m = document.getElementById('ai-modal'); m.classList.remove('hidden'); m.classList.add('flex');
     };
@@ -995,6 +1271,12 @@
       currentView = view;
       document.getElementById('kanban-view').classList.toggle('hidden', view !== 'kanban');
       document.getElementById('table-view').classList.toggle('hidden', view === 'kanban');
+      document.getElementById('btn-view-kanban').className = view === 'kanban'
+        ? 'h-7 px-2.5 rounded-[3px] text-xs font-semibold bg-white text-[#172b4d] cursor-pointer'
+        : 'h-7 px-2.5 rounded-[3px] text-xs font-semibold text-white hover:bg-white/15 cursor-pointer';
+      document.getElementById('btn-view-table').className = view === 'table'
+        ? 'h-7 px-2.5 rounded-[3px] text-xs font-semibold bg-white text-[#172b4d] cursor-pointer'
+        : 'h-7 px-2.5 rounded-[3px] text-xs font-semibold text-white hover:bg-white/15 cursor-pointer';
       renderAll();
     };
     window.toggleViewDropdown = () => setView(currentView === 'kanban' ? 'table' : 'kanban');
@@ -1005,16 +1287,22 @@
       localStorage.setItem('gma_trello_cfg', JSON.stringify({ url: cleanUrl(document.getElementById('cfg-url').value), key: document.getElementById('cfg-key').value.trim(), webhook: cleanUrl(document.getElementById('cfg-webhook').value) }));
       closeConfigModal(); fetchNotificationsFromSupabase(false);
     };
-    window.openQuickAddModal = () => { const m = document.getElementById('quick-add-modal'); m.classList.remove('hidden'); m.classList.add('flex'); };
+    window.openQuickAddModal = () => {
+      populateProjectSelect(document.getElementById('qa-project'), activeProjectId !== 'all' ? activeProjectId : '');
+      const m = document.getElementById('quick-add-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
     window.closeQuickAddModal = () => { const m = document.getElementById('quick-add-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
     window.submitQuickAdd = () => {
       const title = document.getElementById('qa-title').value.trim(); if (!title) return;
-      const col = document.getElementById('qa-col').value, source = document.getElementById('qa-source').value, sender = document.getElementById('qa-sender').value.trim() || 'Ghi chú điều hành';
-      allCards.unshift({ id: `GMA-${101 + allCards.length}`, col, source, tab_type: 'work', title, sender, rawSender: sender, groupId: extractGroupId(sender), avatars: ['SB'], labels: [source.toUpperCase()], time: 'Vừa xong', due: 'Hôm nay', dueType: 'today', desc: '', checklist: [], comments: [], attachments: 0, link: '#' });
+      const col = document.getElementById('qa-col').value;
+      const source = document.getElementById('qa-source').value;
+      const projectId = document.getElementById('qa-project').value;
+      const sender = document.getElementById('qa-sender').value.trim() || 'Ghi chú điều hành';
+      allCards.unshift({ id: `GMA-${101 + allCards.length}`, col, source, tab_type: 'work', projectId, title, sender, rawSender: sender, groupId: extractGroupId(sender), avatars: ['SB'], labels: [source.toUpperCase()], time: 'Vừa xong', due: 'Hôm nay', dueType: 'today', desc: '', checklist: [], comments: [], attachments: 0, link: '#' });
       document.getElementById('qa-title').value = ''; closeQuickAddModal(); rebuildVisibleCardsFromAll(); renderAll();
     };
 
-    function renderAll() { renderKanban(); renderTable(); syncBulkActionBar(); }
+    function renderAll() { renderProjectTabs(); renderKanban(); renderTable(); syncBulkActionBar(); }
 
     document.querySelectorAll('.source-pill').forEach(btn => {
       btn.addEventListener('click', () => {
