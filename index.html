@@ -2682,24 +2682,23 @@
         }
       });
 
-      document.addEventListener('keydown', (e) => {
-        const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-          e.preventDefault(); document.getElementById('search-input')?.focus(); return;
-        }
-        if (e.key === 'Escape') {
-          ['card-modal', 'project-modal', 'ai-modal', 'config-modal', 'group-modal', 'directory-modal', 'task-modal', 'assign-task-modal', 'quick-add-modal'].forEach(id => {
-            const m = document.getElementById(id); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
-          });
-          document.getElementById('theme-menu')?.classList.add('hidden');
-          if (state.openColMenuId) { state.openColMenuId = null; renderKanban(); }
-          return;
-        }
-        if (!inInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          if (e.key.toLowerCase() === 'r') fetchNotificationsFromSupabase(false);
-          if (e.key.toLowerCase() === 'd') window.toggleDebugDrawer();
-        }
-      });
+    document.addEventListener('keydown', (e) => {
+  if (!e.key) return;
+  const key = e.key.toLowerCase();
+  const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+
+  if ((e.ctrlKey || e.metaKey) && key === 'k') {
+    e.preventDefault(); document.getElementById('search-input')?.focus(); return;
+  }
+  if (e.key === 'Escape') {
+    // Giữ nguyên phần đóng modal bên trong này của bạn (dòng 2691-2696)
+    return;
+  }
+  if (!inInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (key === 'r') fetchNotificationsFromSupabase(false);
+    if (key === 'd') window.toggleDebugDrawer();
+  }
+});
 
       // Boot
       const savedTheme = localStorage.getItem(KEYS.theme);
