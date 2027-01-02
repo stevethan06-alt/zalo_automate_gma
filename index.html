@@ -107,8 +107,10 @@
         <svg class="w-3.5 h-3.5 text-white/80 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
         </svg>
-        <input id="search-input" type="text" placeholder="Tìm thẻ, nhóm, mã phiếu... (Ctrl+K)"
-          class="h-8 w-56 lg:w-64 pl-8 pr-3 rounded-[4px] bg-white/20 hover:bg-white/25 focus:bg-white text-white focus:text-[#172b4d] placeholder-white/80 focus:placeholder-[#5e6c84] text-xs font-medium focus:outline-none transition-colors" />
+        <input id="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Tìm thẻ, nhóm, mã phiếu... (Ctrl+K)"
+          class="h-8 w-56 lg:w-64 pl-8 pr-7 rounded-[4px] bg-white/20 hover:bg-white/25 focus:bg-white text-white focus:text-[#172b4d] placeholder-white/80 focus:placeholder-[#5e6c84] text-xs font-medium focus:outline-none transition-colors" />
+        <button id="search-clear-btn" type="button" onclick="clearSearchInput()" title="Xóa tìm kiếm"
+          class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded hover:bg-black/15 text-xs font-bold flex items-center justify-center cursor-pointer">✕</button>
       </div>
 
       <nav class="hidden xl:flex items-center gap-1 ml-1" aria-label="Lọc theo nguồn">
@@ -163,7 +165,7 @@
         </div>
       </div>
 
-      <button type="button" onclick="openConfigModal()" title="Cấu hình Supabase & Webhook n8n" class="trello-btn h-8 w-8 rounded-[4px] flex items-center justify-center cursor-pointer">
+      <button type="button" onclick="openConfigModal()" title="Cấu hình Supabase, Webhook n8n & AI" class="trello-btn h-8 w-8 rounded-[4px] flex items-center justify-center cursor-pointer">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -215,7 +217,7 @@
 
   <!-- Mobile Filter Bar -->
   <div class="xl:hidden px-3 py-2 flex flex-wrap items-center gap-1.5 shrink-0" style="background-color: var(--subbar-bg);">
-    <input id="search-input-mobile" type="text" placeholder="Tìm nhanh..." class="md:hidden h-7 flex-1 min-w-[140px] px-2.5 rounded-[4px] bg-white/90 text-[#172b4d] text-xs focus:outline-none" />
+    <input id="search-input-mobile" type="search" autocomplete="off" spellcheck="false" placeholder="Tìm nhanh..." class="md:hidden h-7 flex-1 min-w-[140px] px-2.5 rounded-[4px] bg-white/90 text-[#172b4d] text-xs focus:outline-none" />
     <button type="button" data-filter="all" class="source-pill trello-btn active h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">Tất cả</button>
     <button type="button" data-filter="work" class="source-pill trello-btn h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">Công việc</button>
     <button type="button" data-filter="zalo" class="source-pill trello-btn h-7 px-2 rounded-[4px] text-[11px] font-semibold cursor-pointer">Zalo</button>
@@ -355,7 +357,7 @@
     </div>
   </div>
 
-  <!-- AI Modal -->
+  <!-- AI Summary Modal (2 phần: 1. Gửi câu hỏi | 2. AI trả lời) -->
   <div id="ai-modal" class="fixed inset-0 z-50 hidden items-start justify-center p-3 sm:p-8 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeAiSummaryModal()">
     <div class="bg-[#f4f5f7] rounded-lg shadow-2xl w-full max-w-3xl overflow-hidden my-auto">
       <div class="px-5 py-3.5 bg-[#172b4d] text-white flex items-center justify-between">
@@ -365,19 +367,61 @@
         </div>
         <button type="button" onclick="closeAiSummaryModal()" class="p-1.5 rounded hover:bg-white/15 cursor-pointer">✕</button>
       </div>
-      <div id="ai-body" class="p-5 space-y-4 max-h-[72vh] overflow-y-auto"></div>
+
+      <div class="p-4 sm:p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <!-- Phần 1: Gửi câu hỏi / Prompt -->
+        <div class="bg-white rounded-md border border-[#dfe1e6] p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="ai-prompt-input" class="text-xs font-bold text-[#172b4d]">1. Gửi câu hỏi / Yêu cầu tóm tắt cho AI</label>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" onclick="setAiQuickPrompt('brief')" class="px-2 py-1 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-[11px] font-semibold cursor-pointer">Báo cáo 4 mục</button>
+              <button type="button" onclick="setAiQuickPrompt('urgent')" class="px-2 py-1 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-[11px] font-semibold cursor-pointer">Việc gấp</button>
+              <button type="button" onclick="setAiQuickPrompt('contractor')" class="px-2 py-1 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-[11px] font-semibold cursor-pointer">Theo nhà thầu</button>
+            </div>
+          </div>
+          <textarea id="ai-prompt-input" rows="3"
+            placeholder="Nhập câu hỏi cho AI (vd: Tóm tắt các việc cần xử lý gấp hôm nay, bỏ qua tin chào hỏi và sendBubbleMessage)..."
+            class="w-full p-2.5 rounded border border-[#dfe1e6] bg-[#fafbfc] focus:bg-white text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#0079BF]"></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-[11px] text-[#5e6c84]">
+              <span id="ai-provider-badge" class="px-2 py-0.5 rounded bg-[#ebecf0] text-[#172b4d] font-semibold">Kênh: Webhook n8n</span>
+              <span id="ai-status-text"></span>
+            </div>
+            <button id="ai-send-btn" type="button" onclick="sendAiSummaryRequest()"
+              class="h-8 px-4 rounded bg-[#0079BF] hover:bg-[#026aa7] disabled:opacity-60 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+              <span>Gửi AI Tóm tắt</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Phần 2: AI trả lời -->
+        <div class="bg-white rounded-md border border-[#dfe1e6] p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[#172b4d]">2. AI trả lời</span>
+            <span id="ai-response-meta" class="text-[11px] text-[#5e6c84]">Chưa gửi yêu cầu</span>
+          </div>
+          <div id="ai-answer-box" class="min-h-[160px] max-h-[300px] overflow-y-auto p-3 rounded bg-[#0f172a] text-[#e2e8f0] text-xs leading-relaxed whitespace-pre-wrap font-mono">Bấm "Gửi AI Tóm tắt" ở bước 1 để nhận phản hồi từ AI.</div>
+        </div>
+
+        <!-- Dữ liệu thô gửi kèm (thu gọn) -->
+        <details class="bg-white rounded-md border border-[#dfe1e6] px-3.5 py-2 text-xs">
+          <summary class="cursor-pointer font-semibold text-[#5e6c84]">Xem danh sách thẻ (Markdown) gửi kèm cho AI</summary>
+          <pre id="ai-context-preview" class="mt-2 whitespace-pre-wrap text-[11px] bg-[#f4f5f7] p-2.5 rounded border border-[#dfe1e6] max-h-40 overflow-y-auto"></pre>
+        </details>
+      </div>
+
       <div class="px-5 py-3 bg-[#ebecf0] border-t border-[#dfe1e6] flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onclick="triggerN8nWebhook()" class="h-8 px-3 rounded bg-[#0079BF] text-white text-xs font-semibold cursor-pointer">Gửi qua Webhook n8n</button>
+        <button type="button" onclick="copyAiAnswer()" class="h-8 px-3 rounded bg-white border border-[#dfe1e6] hover:bg-[#f4f5f7] text-xs font-semibold cursor-pointer">Sao chép câu trả lời AI</button>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="copyAiMarkdown()" class="h-8 px-3 rounded bg-white border border-[#dfe1e6] text-xs font-semibold cursor-pointer">Sao chép Markdown</button>
+          <button type="button" onclick="copyAiMarkdown()" class="h-8 px-3 rounded bg-white border border-[#dfe1e6] hover:bg-[#f4f5f7] text-xs font-semibold cursor-pointer">Sao chép Markdown thẻ</button>
           <button type="button" onclick="closeAiSummaryModal()" class="h-8 px-3 rounded bg-[#172b4d] text-white text-xs font-semibold cursor-pointer">Đóng</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Config Modal -->
-   <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55" onclick="if(event.target===this) closeConfigModal()">
+  <!-- Config Modal (Đã xóa phần HTML bị trùng lặp) -->
+  <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55" onclick="if(event.target===this) closeConfigModal()">
     <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
       <div class="px-5 py-3.5 border-b border-[#dfe1e6] flex items-center justify-between">
         <h3 class="text-sm font-bold">Cấu hình Supabase, Webhook n8n &amp; AI</h3>
@@ -386,7 +430,7 @@
       <div class="p-5 space-y-3 text-xs">
         <div>
           <label class="block font-semibold mb-1">Supabase URL</label>
-          <input id="cfg-url" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
+          <input id="cfg-url" type="text" placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
         </div>
         <div>
           <label class="block font-semibold mb-1">Supabase Anon Key</label>
@@ -394,7 +438,7 @@
         </div>
         <div>
           <label class="block font-semibold mb-1">n8n Summary Webhook URL</label>
-          <input id="cfg-webhook" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
+          <input id="cfg-webhook" type="text" placeholder="https://stevethan06.app.n8n.cloud/webhook/..." class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
         </div>
         <div>
           <label class="block font-semibold mb-1">AI Provider</label>
@@ -405,7 +449,7 @@
           </select>
         </div>
         <div>
-          <label class="block font-semibold mb-1">AI API Key</label>
+          <label class="block font-semibold mb-1">AI API Key (để trống nếu dùng n8n)</label>
           <input id="cfg-ai-key" type="password" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
         </div>
         <div>
@@ -413,12 +457,6 @@
           <input id="cfg-ai-model" type="text" placeholder="gemini-2.5-flash hoặc llama-3.3-70b-versatile" class="w-full h-9 px-3 rounded border border-[#dfe1e6] font-mono" />
         </div>
       </div>
-      <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex justify-end gap-2">
-        <button type="button" onclick="closeConfigModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Hủy</button>
-        <button type="button" onclick="saveConfig()" class="h-8 px-3.5 rounded bg-[#519839] text-white text-xs font-semibold cursor-pointer">Lưu &amp; Đồng bộ</button>
-      </div>
-    </div>
-  </div>
       <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex justify-end gap-2">
         <button type="button" onclick="closeConfigModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Hủy</button>
         <button type="button" onclick="saveConfig()" class="h-8 px-3.5 rounded bg-[#519839] text-white text-xs font-semibold cursor-pointer">Lưu &amp; Đồng bộ</button>
@@ -438,7 +476,7 @@
       </div>
       <div class="p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center gap-2 bg-[#f4f5f7] border border-[#dfe1e6] rounded-md p-2.5 text-xs">
-          <input id="gm-new-id" type="text" placeholder="ID nhóm (vd: 394478225123509983)" class="h-8 flex-1 min-w-[160px] px-2.5 rounded bg-white border border-[#dfe1e6] font-mono" />
+          <input id="gm-new-id" type="text" placeholder="ID nhóm (vd: 4267523341538588831)" class="h-8 flex-1 min-w-[160px] px-2.5 rounded bg-white border border-[#dfe1e6] font-mono" />
           <input id="gm-new-name" type="text" placeholder="Tên nhóm dễ nhớ..." class="h-8 flex-1 min-w-[160px] px-2.5 rounded bg-white border border-[#dfe1e6]" />
           <button type="button" onclick="addGroupRuleManual()" class="h-8 px-3 rounded bg-[#0079BF] text-white font-semibold cursor-pointer">+ Thêm nhóm</button>
         </div>
@@ -558,6 +596,11 @@
       }
     ];
 
+    const DEFAULT_AI_PROMPT =
+      'Bạn là trợ lý điều hành công trường dự án GMA / E&C (Tháp A, B1, B2, Khối đế; nhà thầu Bản Việt, HGT, Việt Anh, Nhật Khoa, Thái Long).\n' +
+      'Hãy tóm tắt báo cáo cuối ngày thành 4 mục ngắn gọn bằng tiếng Việt: (1) Việc gấp/chờ duyệt, (2) Tiến độ/nghiệm thu/vật tư, (3) Tồn đọng/rủi ro, (4) Đề xuất ca tiếp theo.\n' +
+      'Bỏ qua tin chào hỏi (Hi, Có ai k), sticker và event thô sendBubbleMessage. Không bịa số liệu.';
+
     let allCards = [...SAMPLE_CARDS];
     let cards = [...SAMPLE_CARDS];
     let selectedCardIds = new Set();
@@ -569,6 +612,7 @@
     let activeCardId = null;
     let isStarred = false;
     let draftGroupRules = {};
+    let lastAiAnswer = '';
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -595,7 +639,7 @@
     function getProjects() {
       try {
         const list = JSON.parse(localStorage.getItem('gma_projects') || 'null');
-        if (Array.isArray(list)) return list;
+        if (Array.isArray(list) && list.length) return list;
       } catch {}
       return [...DEFAULT_PROJECTS];
     }
@@ -923,7 +967,7 @@
     };
 
     // ==============================================
-    // SUPABASE & N8N
+    // SUPABASE, N8N & AI CONFIG
     // ==============================================
     function cleanUrl(raw) {
       if (!raw) return '';
@@ -932,12 +976,23 @@
       if (mdMatch) return mdMatch[1].trim();
       return (s.includes('](') ? s.split('](')[0] : s).trim().replace(/\/+$/, '');
     }
+
     function getConfig() {
       try {
         const cfg = JSON.parse(localStorage.getItem('gma_trello_cfg') || '{}');
-        return { url: cleanUrl(cfg.url), key: (cfg.key || '').trim(), webhook: cleanUrl(cfg.webhook) };
-      } catch { return { url: '', key: '', webhook: '' }; }
+        return {
+          url: cleanUrl(cfg.url),
+          key: (cfg.key || '').trim(),
+          webhook: cleanUrl(cfg.webhook),
+          aiProvider: cfg.aiProvider || 'n8n',
+          aiKey: (cfg.aiKey || '').trim(),
+          aiModel: (cfg.aiModel || '').trim()
+        };
+      } catch {
+        return { url: '', key: '', webhook: '', aiProvider: 'n8n', aiKey: '', aiModel: '' };
+      }
     }
+
     function setSyncStatus(mode, text) {
       const dot = document.getElementById('sync-status-dot');
       const label = document.getElementById('sync-status-text');
@@ -1029,6 +1084,19 @@
     // ==============================================
     // RENDER KANBAN & TABLE
     // ==============================================
+    function syncSearchClearBtn() {
+      const desktopVal = document.getElementById('search-input')?.value || '';
+      const clearBtn = document.getElementById('search-clear-btn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !desktopVal);
+    }
+
+    window.clearSearchInput = () => {
+      document.getElementById('search-input').value = '';
+      document.getElementById('search-input-mobile').value = '';
+      syncSearchClearBtn();
+      renderAll();
+    };
+
     function getFilteredCards() {
       const q = (document.getElementById('search-input').value || document.getElementById('search-input-mobile').value || '').trim().toLowerCase();
       return cards.filter(c => {
@@ -1245,27 +1313,174 @@
       input.value = ''; renderModalChecklistAndComments(c); renderAll();
     };
 
+    // ==============================================
+    // AI TÓM TẮT CUỐI NGÀY (1. GỬI CÂU HỎI | 2. AI TRẢ LỜI)
+    // ==============================================
     function buildAiMarkdown() {
       const target = getFilteredCards();
       const title = activeProjectId === 'all' ? 'Executive Brief (Tất cả dự án)' : `Executive Brief — Dự án: ${getProjectName(activeProjectId)}`;
-      return [`# ${title}`, ...target.map(c => `- [${c.id}] ${c.title} (${c.sender})`)].join('\n');
+      return [`# ${title}`, ...target.map(c => `- [${c.id}] (${c.source.toUpperCase()} | ${c.sender}) ${c.title}${c.desc && c.desc !== c.title ? ' — ' + c.desc : ''}`)].join('\n');
     }
-    window.openAiSummaryModal = () => {
-      const target = getFilteredCards();
-      document.getElementById('ai-meta').textContent = isLiveMode ? `Từ ${target.length} thẻ đang hiển thị` : `Dữ liệu mẫu (${target.length} thẻ)`;
-      document.getElementById('ai-body').innerHTML = `<pre class="whitespace-pre-wrap text-xs bg-white p-4 rounded border">${escapeHtml(buildAiMarkdown())}</pre>`;
-      const m = document.getElementById('ai-modal'); m.classList.remove('hidden'); m.classList.add('flex');
-    };
-    window.closeAiSummaryModal = () => { const m = document.getElementById('ai-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
-    window.copyAiMarkdown = () => { navigator.clipboard?.writeText(buildAiMarkdown()); showToast('Đã sao chép Markdown'); };
-    window.triggerN8nWebhook = async () => {
-      const cfg = getConfig();
-      if (!cfg.webhook) return showToast('Chưa cấu hình Webhook n8n');
-      await fetch(cfg.webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ markdown: buildAiMarkdown() }) });
-      showToast('Đã gửi tới n8n');
+
+    function getAiProviderLabel(provider) {
+      if (provider === 'groq') return 'Groq API';
+      if (provider === 'gemini') return 'Gemini REST API';
+      return 'Webhook n8n';
+    }
+
+    window.setAiQuickPrompt = (type) => {
+      const el = document.getElementById('ai-prompt-input');
+      if (type === 'brief') {
+        el.value = DEFAULT_AI_PROMPT;
+      } else if (type === 'urgent') {
+        el.value = 'Liệt kê ngắn gọn các việc gấp hoặc cần xử lý ngay trong ngày, kèm nguồn (Zalo/Mail/ERP) và người gửi/nhóm. Bỏ qua tin chào hỏi và sendBubbleMessage.';
+      } else if (type === 'contractor') {
+        el.value = 'Phân nhóm toàn bộ công việc và thông báo theo từng nhà thầu / nhóm Zalo liên quan, nêu rõ việc đã xong và việc còn tồn đọng.';
+      }
+      el.focus();
     };
 
-    window.setBoardTheme = (hex) => { document.documentElement.style.setProperty('--board-bg', hex); document.getElementById('current-theme-dot').style.backgroundColor = hex; localStorage.setItem('gma_trello_theme', hex); };
+    window.openAiSummaryModal = () => {
+      const target = getFilteredCards();
+      const cfg = getConfig();
+      document.getElementById('ai-meta').textContent = isLiveMode ? `Từ ${target.length} thẻ đang hiển thị` : `Dữ liệu mẫu (${target.length} thẻ)`;
+      document.getElementById('ai-provider-badge').textContent = `Kênh: ${getAiProviderLabel(cfg.aiProvider)}`;
+      const promptEl = document.getElementById('ai-prompt-input');
+      if (!promptEl.value.trim()) promptEl.value = DEFAULT_AI_PROMPT;
+      document.getElementById('ai-context-preview').textContent = buildAiMarkdown();
+      document.getElementById('ai-status-text').textContent = '';
+      if (!lastAiAnswer) {
+        document.getElementById('ai-answer-box').textContent = 'Bấm "Gửi AI Tóm tắt" ở bước 1 để nhận phản hồi từ AI.';
+        document.getElementById('ai-response-meta').textContent = 'Chưa gửi yêu cầu';
+      }
+      const m = document.getElementById('ai-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
+
+    window.closeAiSummaryModal = () => { const m = document.getElementById('ai-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
+
+    function extractTextFromAnyAiResponse(data) {
+      if (!data) return '';
+      if (typeof data === 'string') return data;
+      return (
+        data.summary ||
+        data.note ||
+        data.answer ||
+        data.output ||
+        data.text ||
+        data.result ||
+        data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') ||
+        data.choices?.[0]?.message?.content ||
+        ''
+      );
+    }
+
+    window.sendAiSummaryRequest = async () => {
+      const cfg = getConfig();
+      const prompt = document.getElementById('ai-prompt-input').value.trim() || DEFAULT_AI_PROMPT;
+      const target = getFilteredCards();
+      const markdown = buildAiMarkdown();
+      const projectName = activeProjectId === 'all' ? 'Tất cả dự án' : getProjectName(activeProjectId);
+      const sendBtn = document.getElementById('ai-send-btn');
+      const statusEl = document.getElementById('ai-status-text');
+      const answerBox = document.getElementById('ai-answer-box');
+      const metaEl = document.getElementById('ai-response-meta');
+
+      const fullPrompt = `${prompt}\n\nDự án: ${projectName}\nSố thẻ: ${target.length}\nDữ liệu:\n${markdown}`;
+
+      sendBtn.disabled = true;
+      statusEl.textContent = 'Đang gửi...';
+      answerBox.textContent = 'Đang chờ AI xử lý và trả lời...';
+      metaEl.textContent = `Đang gọi ${getAiProviderLabel(cfg.aiProvider)}`;
+
+      try {
+        let replyText = '';
+
+        if (cfg.aiProvider === 'gemini') {
+          if (!cfg.aiKey) throw new Error('Chưa nhập AI API Key cho Gemini trong Cấu hình.');
+          const model = cfg.aiModel || 'gemini-2.5-flash';
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.aiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: fullPrompt }] }],
+              generationConfig: { temperature: 0.2, maxOutputTokens: 1200 }
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
+          replyText = extractTextFromAnyAiResponse(data);
+        } else if (cfg.aiProvider === 'groq') {
+          if (!cfg.aiKey) throw new Error('Chưa nhập AI API Key cho Groq trong Cấu hình.');
+          const model = cfg.aiModel || 'llama-3.3-70b-versatile';
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.aiKey}` },
+            body: JSON.stringify({
+              model,
+              messages: [{ role: 'user', content: fullPrompt }],
+              temperature: 0.2
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error?.message || `Groq HTTP ${res.status}`);
+          replyText = extractTextFromAnyAiResponse(data);
+        } else {
+          if (!cfg.webhook) throw new Error('Chưa cấu hình n8n Summary Webhook URL.');
+          const res = await fetch(cfg.webhook, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'ai_summary',
+              source: 'dashboard',
+              project: projectName,
+              prompt: fullPrompt,
+              question: prompt,
+              markdown,
+              cards: target.map(c => ({ id: c.id, source: c.source, sender: c.sender, title: c.title, desc: c.desc, col: c.col, time: c.time }))
+            })
+          });
+          if (!res.ok) throw new Error(`n8n HTTP ${res.status}`);
+          const raw = await res.text();
+          let parsed = null;
+          try { parsed = JSON.parse(raw); } catch {}
+          replyText = parsed ? extractTextFromAnyAiResponse(parsed) : raw;
+        }
+
+        if (!replyText || !String(replyText).trim()) {
+          throw new Error('Đã kết nối thành công nhưng phản hồi AI trống. Kiểm tra node Format Note AI / Respond to Webhook.');
+        }
+
+        lastAiAnswer = String(replyText).trim();
+        answerBox.textContent = lastAiAnswer;
+        const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        metaEl.textContent = `Trả lời lúc ${nowStr} • ${getAiProviderLabel(cfg.aiProvider)}`;
+        statusEl.textContent = 'Hoàn tất';
+        showToast('AI đã trả lời tóm tắt');
+      } catch (err) {
+        answerBox.textContent = `Lỗi: ${err.message}`;
+        metaEl.textContent = 'Gửi thất bại';
+        statusEl.textContent = 'Lỗi';
+        showToast(err.message);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    };
+
+    window.copyAiAnswer = () => {
+      const text = lastAiAnswer || document.getElementById('ai-answer-box').textContent || '';
+      navigator.clipboard?.writeText(text);
+      showToast('Đã sao chép câu trả lời AI');
+    };
+    window.copyAiMarkdown = () => {
+      navigator.clipboard?.writeText(buildAiMarkdown());
+      showToast('Đã sao chép Markdown thẻ');
+    };
+
+    window.setBoardTheme = (hex) => {
+      document.documentElement.style.setProperty('--board-bg', hex);
+      document.getElementById('current-theme-dot').style.backgroundColor = hex;
+      localStorage.setItem('gma_trello_theme', hex);
+    };
     window.toggleThemeMenu = () => document.getElementById('theme-menu').classList.toggle('hidden');
     window.setView = (view) => {
       currentView = view;
@@ -1281,12 +1496,31 @@
     };
     window.toggleViewDropdown = () => setView(currentView === 'kanban' ? 'table' : 'kanban');
     window.toggleStar = () => { isStarred = !isStarred; const i = document.getElementById('star-icon'); i.setAttribute('fill', isStarred ? '#f2d600' : 'none'); };
-    window.openConfigModal = () => { const cfg = getConfig(); document.getElementById('cfg-url').value = cfg.url; document.getElementById('cfg-key').value = cfg.key; document.getElementById('cfg-webhook').value = cfg.webhook; const m = document.getElementById('config-modal'); m.classList.remove('hidden'); m.classList.add('flex'); };
+
+    window.openConfigModal = () => {
+      const cfg = getConfig();
+      document.getElementById('cfg-url').value = cfg.url;
+      document.getElementById('cfg-key').value = cfg.key;
+      document.getElementById('cfg-webhook').value = cfg.webhook;
+      document.getElementById('cfg-ai-provider').value = cfg.aiProvider;
+      document.getElementById('cfg-ai-key').value = cfg.aiKey;
+      document.getElementById('cfg-ai-model').value = cfg.aiModel;
+      const m = document.getElementById('config-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
     window.closeConfigModal = () => { const m = document.getElementById('config-modal'); m.classList.add('hidden'); m.classList.remove('flex'); };
     window.saveConfig = () => {
-      localStorage.setItem('gma_trello_cfg', JSON.stringify({ url: cleanUrl(document.getElementById('cfg-url').value), key: document.getElementById('cfg-key').value.trim(), webhook: cleanUrl(document.getElementById('cfg-webhook').value) }));
-      closeConfigModal(); fetchNotificationsFromSupabase(false);
+      localStorage.setItem('gma_trello_cfg', JSON.stringify({
+        url: cleanUrl(document.getElementById('cfg-url').value),
+        key: document.getElementById('cfg-key').value.trim(),
+        webhook: cleanUrl(document.getElementById('cfg-webhook').value),
+        aiProvider: document.getElementById('cfg-ai-provider').value || 'n8n',
+        aiKey: document.getElementById('cfg-ai-key').value.trim(),
+        aiModel: document.getElementById('cfg-ai-model').value.trim()
+      }));
+      closeConfigModal();
+      fetchNotificationsFromSupabase(false);
     };
+
     window.openQuickAddModal = () => {
       populateProjectSelect(document.getElementById('qa-project'), activeProjectId !== 'all' ? activeProjectId : '');
       const m = document.getElementById('quick-add-modal'); m.classList.remove('hidden'); m.classList.add('flex');
@@ -1316,8 +1550,16 @@
       document.getElementById(id).addEventListener('input', (e) => {
         const other = id === 'search-input' ? 'search-input-mobile' : 'search-input';
         document.getElementById(other).value = e.target.value;
+        syncSearchClearBtn();
         renderAll();
       });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('search-input')?.focus();
+      }
     });
 
     const savedTheme = localStorage.getItem('gma_trello_theme');
