@@ -103,6 +103,102 @@
       color: #172b4d;
       box-shadow: 0 1px 2px rgba(9, 30, 66, 0.2);
     }
+
+    /* === MS Project / Tiến độ (Gantt) Styles === */
+    .gantt-toolbar-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .gantt-row:hover td {
+      background-color: #f0f7ff !important;
+    }
+    .gantt-row-summary td {
+      background-color: #f4f5f7;
+      font-weight: 700;
+    }
+    .gantt-bar-wrap {
+      position: relative;
+      height: 24px;
+      display: flex;
+      align-items: center;
+    }
+    .gantt-bar {
+      position: absolute;
+      height: 18px;
+      border-radius: 3px;
+      background: #0079BF;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25);
+      transition: filter 0.12s ease;
+    }
+    .gantt-bar:hover { filter: brightness(1.08); }
+    .gantt-bar.summary {
+      height: 8px;
+      background: #172b4d;
+      border-radius: 2px;
+    }
+    .gantt-bar.milestone {
+      width: 14px !important;
+      height: 14px !important;
+      background: #FF9F1A;
+      transform: rotate(45deg);
+      border-radius: 2px;
+      margin-left: -7px;
+    }
+    .gantt-bar.done { background: #519839; }
+    .gantt-bar.delayed { background: #EB5A46; }
+    .gantt-bar-progress {
+      height: 100%;
+      background: rgba(0, 0, 0, 0.24);
+      pointer-events: none;
+    }
+    .gantt-today-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #EB5A46;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .gantt-split {
+      display: grid;
+      grid-template-columns: minmax(520px, 52%) 1fr;
+      min-height: 0;
+      flex: 1;
+    }
+    @media (max-width: 1024px) {
+      .gantt-split {
+        grid-template-columns: 1fr;
+        grid-template-rows: 50% 50%;
+      }
+    }
+    .gantt-table th, .gantt-table td {
+      border-right: 1px solid #dfe1e6;
+      border-bottom: 1px solid #ebecf0;
+      white-space: nowrap;
+      font-size: 12px;
+    }
+    .gantt-inline-input {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      padding: 2px 4px;
+      font-size: 12px;
+      color: #172b4d;
+    }
+    .gantt-inline-input:hover { border-color: #cbd5e1; background: #ffffff; }
+    .gantt-inline-input:focus { outline: none; border-color: #0079BF; background: #ffffff; }
   </style>
 </head>
 <body class="flex flex-col overflow-hidden text-[#172b4d]">
@@ -230,6 +326,7 @@
       <div class="inline-flex rounded-[4px] overflow-hidden bg-black/15 p-0.5">
         <button id="btn-view-kanban" type="button" onclick="setView('kanban')" class="h-7 px-2.5 rounded-[3px] text-xs font-semibold bg-white text-[#172b4d] cursor-pointer">Kanban Trello</button>
         <button id="btn-view-table" type="button" onclick="setView('table')" class="h-7 px-2.5 rounded-[3px] text-xs font-semibold text-white hover:bg-white/15 cursor-pointer">Bảng chi tiết</button>
+        <button id="btn-view-progress" type="button" onclick="setView('progress')" class="h-7 px-2.5 rounded-[3px] text-xs font-semibold text-white hover:bg-white/15 cursor-pointer inline-flex items-center gap-1">📊 <span>Tiến độ</span></button>
       </div>
       <button type="button" onclick="openAiSummaryModal()" class="h-8 px-3 rounded-[4px] bg-white hover:bg-[#f4f5f7] text-[#172b4d] text-xs font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer">
         <span>✨</span><span>AI Tóm tắt cuối ngày</span>
@@ -282,6 +379,72 @@
             </thead>
             <tbody id="table-tbody" class="divide-y divide-[#ebecf0]"></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Progress View (MS Project / Gantt + Import MPP/XML + Assign Zalo/Mail) -->
+    <section id="progress-view" class="hidden h-full p-2.5 sm:p-3 overflow-hidden">
+      <div class="bg-white rounded-lg shadow-md h-full flex flex-col overflow-hidden border border-[#dfe1e6]">
+        <!-- Toolbar -->
+        <div class="px-3 py-2 bg-[#f4f5f7] border-b border-[#dfe1e6] flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-bold text-[#172b4d] mr-1">📊 Tiến độ (MS Project)</span>
+            <button type="button" onclick="openTaskModal(null)" class="gantt-toolbar-btn bg-[#0079BF] hover:bg-[#026aa7] text-white">+ Thêm Task</button>
+            <button type="button" onclick="openAssignTaskModal(null)" class="gantt-toolbar-btn bg-[#519839] hover:bg-[#49852e] text-white">📨 Giao nhiệm vụ (Zalo / Mail)</button>
+            <label class="gantt-toolbar-btn bg-white hover:bg-[#ebecf0] text-[#172b4d] border border-[#cbd5e1]" title="Hỗ trợ file .xml (MS Project XML), .csv và .mpp">
+              📂 Import .MPP / .XML
+              <input id="mpp-file-input" type="file" accept=".mpp,.xml,.csv,.json" class="hidden" onchange="handleImportMppFile(event)" />
+            </label>
+            <button type="button" onclick="exportProgressXml()" class="gantt-toolbar-btn bg-white hover:bg-[#ebecf0] text-[#172b4d] border border-[#cbd5e1]" title="Xuất file XML mở trực tiếp bằng Microsoft Project">⬇ Xuất XML</button>
+            <button type="button" onclick="exportProgressCsv()" class="gantt-toolbar-btn bg-white hover:bg-[#ebecf0] text-[#172b4d] border border-[#cbd5e1]">⬇ Xuất CSV</button>
+            <button type="button" onclick="loadSampleProgress()" class="gantt-toolbar-btn bg-white hover:bg-[#ebecf0] text-[#5e6c84] border border-[#dfe1e6]" title="Nạp dữ liệu mẫu thi công nhôm kính GMA">Mẫu GMA</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="gantt-zoom" onchange="renderProgressView()" class="h-7 px-2 rounded border border-[#cbd5e1] bg-white text-xs font-medium cursor-pointer">
+              <option value="day">Theo ngày</option>
+              <option value="week" selected>Theo tuần</option>
+              <option value="month">Theo tháng</option>
+            </select>
+            <select id="gantt-status-filter" onchange="renderProgressView()" class="h-7 px-2 rounded border border-[#cbd5e1] bg-white text-xs font-medium cursor-pointer">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="doing">Đang làm</option>
+              <option value="done">Hoàn thành</option>
+              <option value="delayed">Trễ tiến độ</option>
+            </select>
+            <button type="button" onclick="openAiSummaryModal()" class="gantt-toolbar-btn bg-[#172b4d] hover:bg-[#0f172a] text-white">✨ AI Đọc Tiến Độ</button>
+          </div>
+        </div>
+
+        <!-- KPI Summary Strip -->
+        <div id="gantt-kpi-bar" class="px-3 py-1.5 bg-[#fafbfc] border-b border-[#dfe1e6] flex flex-wrap items-center gap-4 text-[11px] text-[#42526e] shrink-0"></div>
+
+        <!-- Split Pane: Task Grid (Left) + Gantt Timeline (Right) -->
+        <div class="gantt-split overflow-hidden">
+          <!-- Left: MS Project Grid -->
+          <div class="overflow-auto trello-scroll border-r border-[#cbd5e1] bg-white">
+            <table class="gantt-table w-full border-collapse text-left">
+              <thead class="bg-[#ebecf0] sticky top-0 z-10 text-[11px] font-bold text-[#172b4d]">
+                <tr class="h-10">
+                  <th class="px-2 w-14 text-center">WBS</th>
+                  <th class="px-2 min-w-[210px]">Tên công việc (Task Name)</th>
+                  <th class="px-1.5 w-16 text-center">Ngày</th>
+                  <th class="px-1.5 w-24 text-center">Bắt đầu</th>
+                  <th class="px-1.5 w-24 text-center">Kết thúc</th>
+                  <th class="px-1.5 w-14 text-center">%</th>
+                  <th class="px-1.5 w-20 text-center">Phụ trách</th>
+                  <th class="px-1.5 w-20 text-center">Zalo/Mail</th>
+                  <th class="px-1.5 w-20 text-center">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="gantt-grid-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- Right: Gantt Timeline -->
+          <div id="gantt-timeline-scroll" class="overflow-auto trello-scroll bg-white relative">
+            <div id="gantt-timeline-inner" class="relative min-w-full"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -528,6 +691,133 @@
         <div class="flex items-center gap-2">
           <button type="button" onclick="closeGroupManagerModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Đóng</button>
           <button type="button" onclick="saveGroupRulesFromModal()" class="h-8 px-3.5 rounded bg-[#519839] text-white text-xs font-semibold cursor-pointer">Lưu &amp; Áp dụng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Task Add/Edit Modal (MS Project) -->
+  <div id="task-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeTaskModal()">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-lg overflow-hidden my-auto">
+      <div class="px-5 py-3.5 border-b border-[#dfe1e6] bg-[#f4f5f7] flex items-center justify-between">
+        <h3 id="task-modal-title" class="text-sm font-bold">Thêm công việc (Task)</h3>
+        <button type="button" onclick="closeTaskModal()" class="p-1 rounded hover:bg-[#dfe1e6] cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <input id="tk-id" type="hidden" />
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block font-semibold mb-1">WBS</label>
+            <input id="tk-wbs" type="text" placeholder="1.1" class="w-full h-9 px-2.5 rounded border border-[#dfe1e6] font-mono" />
+          </div>
+          <div class="col-span-2">
+            <label class="block font-semibold mb-1">Tên công việc</label>
+            <input id="tk-name" type="text" placeholder="Lắp đặt vách kính tầng 18 Tháp A" class="w-full h-9 px-2.5 rounded border border-[#dfe1e6]" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold mb-1">Loại</label>
+            <select id="tk-type" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white">
+              <option value="task">Task (Công việc)</option>
+              <option value="summary">Summary (Hạng mục cha)</option>
+              <option value="milestone">Milestone (Mốc nghiệm thu)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Dự án</label>
+            <select id="tk-project" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block font-semibold mb-1">Ngày bắt đầu</label>
+            <input id="tk-start" type="date" class="w-full h-9 px-2 rounded border border-[#dfe1e6]" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Ngày kết thúc</label>
+            <input id="tk-end" type="date" class="w-full h-9 px-2 rounded border border-[#dfe1e6]" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">% Hoàn thành</label>
+            <input id="tk-progress" type="number" min="0" max="100" value="0" class="w-full h-9 px-2.5 rounded border border-[#dfe1e6]" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-semibold mb-1">Phụ trách / Nhà thầu</label>
+            <input id="tk-assignee" type="text" placeholder="vd: Bản Việt, Việt Anh, SB" class="w-full h-9 px-2.5 rounded border border-[#dfe1e6]" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Tiền nhiệm (Predecessor WBS)</label>
+            <input id="tk-pred" type="text" placeholder="vd: 1.1" class="w-full h-9 px-2.5 rounded border border-[#dfe1e6] font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Ghi chú kỹ thuật</label>
+          <textarea id="tk-notes" rows="2" placeholder="Yêu cầu nghiệm thu, vật tư, cẩu tháp..." class="w-full p-2 rounded border border-[#dfe1e6]"></textarea>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex justify-end gap-2">
+        <button type="button" onclick="closeTaskModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Hủy</button>
+        <button type="button" onclick="saveTaskFromModal()" class="h-8 px-4 rounded bg-[#0079BF] text-white text-xs font-semibold cursor-pointer">Lưu Task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assign Task to Zalo / Mail Modal -->
+  <div id="assign-task-modal" class="fixed inset-0 z-50 hidden items-start justify-center p-3 sm:p-8 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeAssignTaskModal()">
+    <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-[#172b4d] text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold">📨 Giao nhiệm vụ &amp; Chèn vào Nhóm Zalo / Mail</h3>
+          <p class="text-[11px] text-white/75 mt-0.5">Chọn Task và tin nhắn Zalo/Mail nguồn để gắn liên kết &amp; đẩy lên bảng Kanban/n8n.</p>
+        </div>
+        <button type="button" onclick="closeAssignTaskModal()" class="p-1.5 rounded hover:bg-white/15 cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold mb-1">1. Chọn Task tiến độ</label>
+            <select id="as-task-select" onchange="updateAssignPreview()" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white"></select>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">2. Kênh giao việc</label>
+            <select id="as-channel" onchange="onAssignChannelChange()" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white">
+              <option value="zalo">Nhóm Zalo</option>
+              <option value="mail">Email (Outlook / Gmail)</option>
+              <option value="both">Cả Zalo &amp; Email</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold mb-1">3. Nhóm Zalo / Người nhận Mail</label>
+            <input id="as-target" list="as-target-list" placeholder="Chọn hoặc nhập tên nhóm Zalo / email..." class="w-full h-9 px-2.5 rounded border border-[#dfe1e6]" />
+            <datalist id="as-target-list"></datalist>
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">4. Chèn liên kết từ tin Zalo/Mail có sẵn</label>
+            <select id="as-link-card" onchange="updateAssignPreview()" class="w-full h-9 px-2 rounded border border-[#dfe1e6] bg-white">
+              <option value="">-- Không chèn thẻ nguồn --</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">5. Nội dung giao việc (AI đọc được trường này)</label>
+          <textarea id="as-message" rows="5" class="w-full p-2.5 rounded border border-[#dfe1e6] bg-[#fafbfc] focus:bg-white font-mono text-[11.5px] leading-relaxed"></textarea>
+        </div>
+        <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
+          <input id="as-also-kanban" type="checkbox" checked class="w-3.5 h-3.5 accent-[#0079BF]" />
+          <span>Tự động tạo 1 thẻ ở cột <strong>Cần xử lý (Action Items)</strong> trên bảng Kanban để theo dõi</span>
+        </label>
+      </div>
+      <div class="px-5 py-3 bg-[#f4f5f7] border-t border-[#dfe1e6] flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="copyAssignMessage()" class="h-8 px-3 rounded bg-white border border-[#cbd5e1] hover:bg-[#ebecf0] text-xs font-semibold cursor-pointer">📋 Sao chép tin nhắn</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeAssignTaskModal()" class="h-8 px-3 rounded bg-[#ebecf0] text-xs font-semibold cursor-pointer">Đóng</button>
+          <button type="button" onclick="submitAssignTask()" class="h-8 px-4 rounded bg-[#519839] hover:bg-[#49852e] text-white text-xs font-bold cursor-pointer">Gắn &amp; Gửi qua Webhook</button>
         </div>
       </div>
     </div>
@@ -1459,8 +1749,35 @@
     // AI Tóm tắt cuối ngày
     function buildAiMarkdown() {
       const target = getFilteredCards();
+      const pTasks = getFilteredProgressTasks();
       const title = activeProjectId === 'all' ? 'Executive Brief (Tất cả dự án)' : `Executive Brief — Dự án: ${getProjectName(activeProjectId)}`;
-      return [`# ${title}`, ...target.map(c => `- [${c.id}] (${c.source.toUpperCase()} | ${c.sender}${c.responder ? ' | ' + c.responder : ''}) ${c.title}${c.desc && c.desc !== c.title ? ' — ' + c.desc : ''}`)].join('\n');
+      const lines = [`# ${title}`];
+
+      lines.push('\n## 1. Thông báo Zalo / Mail / ERP');
+      if (!target.length) {
+        lines.push('- (Không có thẻ thông báo)');
+      } else {
+        target.forEach(c => {
+          lines.push(`- [${c.id}] (${c.source.toUpperCase()} | ${c.sender}${c.responder ? ' | ' + c.responder : ''}) ${c.title}${c.desc && c.desc !== c.title ? ' — ' + c.desc : ''}`);
+        });
+      }
+
+      lines.push('\n## 2. Tiến độ MS Project & Nhiệm vụ đã giao');
+      if (!pTasks.length) {
+        lines.push('- (Chưa có Task tiến độ)');
+      } else {
+        const doneCount = pTasks.filter(t => t.progress >= 100).length;
+        const delayCount = pTasks.filter(t => isTaskDelayed(t)).length;
+        const avgPct = Math.round(pTasks.reduce((s, t) => s + Number(t.progress || 0), 0) / pTasks.length);
+        lines.push(`- Tổng quan: ${pTasks.length} task | Tiến độ TB: ${avgPct}% | Hoàn thành: ${doneCount} | Trễ hạn: ${delayCount}`);
+        pTasks.forEach(t => {
+          const status = t.progress >= 100 ? 'DONE' : (isTaskDelayed(t) ? 'TRỄ HẠN' : 'ĐANG LÀM');
+          const assignText = (t.assignments || []).map(a => `${a.channel.toUpperCase()}→${a.target}`).join(', ');
+          lines.push(`- [WBS ${t.wbs}] ${t.name} | ${t.start} → ${t.end} | ${t.progress}% (${status}) | PT: ${t.assignee || '—'}${assignText ? ' | Đã giao: ' + assignText : ''}${t.notes ? ' | Ghi chú: ' + t.notes : ''}`);
+        });
+      }
+
+      return lines.join('\n');
     }
 
     function getAiProviderLabel(provider) {
@@ -1605,13 +1922,13 @@
     window.setView = (view) => {
       currentView = view;
       document.getElementById('kanban-view').classList.toggle('hidden', view !== 'kanban');
-      document.getElementById('table-view').classList.toggle('hidden', view === 'kanban');
-      document.getElementById('btn-view-kanban').className = view === 'kanban'
-        ? 'h-7 px-2.5 rounded-[3px] text-xs font-semibold bg-white text-[#172b4d] cursor-pointer'
-        : 'h-7 px-2.5 rounded-[3px] text-xs font-semibold text-white hover:bg-white/15 cursor-pointer';
-      document.getElementById('btn-view-table').className = view === 'table'
-        ? 'h-7 px-2.5 rounded-[3px] text-xs font-semibold bg-white text-[#172b4d] cursor-pointer'
-        : 'h-7 px-2.5 rounded-[3px] text-xs font-semibold text-white hover:bg-white/15 cursor-pointer';
+      document.getElementById('table-view').classList.toggle('hidden', view !== 'table');
+      document.getElementById('progress-view').classList.toggle('hidden', view !== 'progress');
+      const activeCls = 'h-7 px-2.5 rounded-[3px] text-xs font-semibold bg-white text-[#172b4d] cursor-pointer';
+      const inactiveCls = 'h-7 px-2.5 rounded-[3px] text-xs font-semibold text-white hover:bg-white/15 cursor-pointer';
+      document.getElementById('btn-view-kanban').className = view === 'kanban' ? activeCls : inactiveCls;
+      document.getElementById('btn-view-table').className = view === 'table' ? activeCls : inactiveCls;
+      document.getElementById('btn-view-progress').className = (view === 'progress' ? activeCls : inactiveCls) + ' inline-flex items-center gap-1';
       renderAll();
     };
     window.toggleViewDropdown = () => setView(currentView === 'kanban' ? 'table' : 'kanban');
@@ -1656,7 +1973,7 @@
       document.getElementById('qa-title').value = ''; closeQuickAddModal(); rebuildVisibleCardsFromAll(); renderAll();
     };
 
-    function renderAll() { renderProjectTabs(); renderKanban(); renderTable(); syncBulkActionBar(); }
+    function renderAll() { renderProjectTabs(); renderKanban(); renderTable(); if (currentView === 'progress') renderProgressView(); syncBulkActionBar(); }
 
     document.querySelectorAll('.source-pill').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1689,6 +2006,539 @@
     renderAll();
     fetchNotificationsFromSupabase(true);
     setInterval(() => { if (!document.hidden) fetchNotificationsFromSupabase(true); }, 15000);
+
+    // =========================================================================
+    // PROGRESS TAB (MS PROJECT / GANTT + IMPORT .MPP/.XML/.CSV + ASSIGN ZALO/MAIL)
+    // =========================================================================
+    const PROGRESS_STORAGE_KEY = 'gma_progress_tasks_v1';
+
+    function isoDateOffset(days) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + days);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    const DEFAULT_PROGRESS_TASKS = [
+      { id: 'tk_1', wbs: '1', name: 'Tháp A - Hệ mặt dựng nhôm kính', type: 'summary', projectId: 'gma', start: isoDateOffset(-5), end: isoDateOffset(14), progress: 55, assignee: 'SB', pred: '', notes: 'Gói thi công chính The Grand Manhattan', assignments: [] },
+      { id: 'tk_2', wbs: '1.1', name: 'Tập kết & nghiệm thu kính 10+10mm tầng 18', type: 'task', projectId: 'gma', start: isoDateOffset(-5), end: isoDateOffset(-1), progress: 100, assignee: 'Bản Việt', pred: '', notes: 'Đã bố trí cẩu tháp hạ kính', assignments: [{ channel: 'zalo', target: 'Nhóm Zalo Bản Việt', message: 'Xác nhận lịch hạ kính tầng 18', sentAt: isoDateOffset(-2) }] },
+      { id: 'tk_3', wbs: '1.2', name: 'Lắp đặt khung nhôm Unitized tầng 18–20', type: 'task', projectId: 'gma', start: isoDateOffset(-2), end: isoDateOffset(5), progress: 45, assignee: 'Việt Anh', pred: '1.1', notes: 'Kiểm tra độ thẳng đứng bằng Bosch laser', assignments: [] },
+      { id: 'tk_4', wbs: '1.3', name: 'Bơm keo silicone chống thấm & test nước', type: 'task', projectId: 'gma', start: isoDateOffset(6), end: isoDateOffset(10), progress: 0, assignee: 'Nhật Khoa', pred: '1.2', notes: '', assignments: [] },
+      { id: 'tk_5', wbs: '1.4', name: 'Mốc nghiệm thu tầng 18–20 với ICIC', type: 'milestone', projectId: 'gma', start: isoDateOffset(11), end: isoDateOffset(11), progress: 0, assignee: 'ICIC / GMA', pred: '1.3', notes: 'Gửi RFI trước 24h qua email', assignments: [] },
+      { id: 'tk_6', wbs: '2', name: 'Khối đế - Lam nhôm & Lan can kính', type: 'summary', projectId: 'gma', start: isoDateOffset(-3), end: isoDateOffset(16), progress: 30, assignee: 'SB', pred: '', notes: '', assignments: [] },
+      { id: 'tk_7', wbs: '2.1', name: 'Duyệt Shop Drawing lan can kính khối đế', type: 'task', projectId: 'gma', start: isoDateOffset(-3), end: isoDateOffset(0), progress: 80, assignee: 'Ricons', pred: '', notes: 'Chờ phản hồi email TVGS', assignments: [] },
+      { id: 'tk_8', wbs: '2.2', name: 'Gia công & giao vật tư lam nhôm', type: 'task', projectId: 'gma', start: isoDateOffset(1), end: isoDateOffset(12), progress: 15, assignee: 'Thái Long', pred: '2.1', notes: '', assignments: [] }
+    ];
+
+    function getProgressTasks() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(PROGRESS_STORAGE_KEY) || 'null');
+        if (Array.isArray(raw)) return raw;
+      } catch {}
+      return JSON.parse(JSON.stringify(DEFAULT_PROGRESS_TASKS));
+    }
+
+    function setProgressTasks(list) {
+      localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function getFilteredProgressTasks() {
+      const all = getProgressTasks();
+      const statusFilter = document.getElementById('gantt-status-filter')?.value || 'all';
+      return all.filter(t => {
+        if (activeProjectId !== 'all' && t.projectId && t.projectId !== activeProjectId) return false;
+        if (statusFilter === 'done' && Number(t.progress || 0) < 100) return false;
+        if (statusFilter === 'doing' && (Number(t.progress || 0) >= 100 || isTaskDelayed(t))) return false;
+        if (statusFilter === 'delayed' && !isTaskDelayed(t)) return false;
+        return true;
+      });
+    }
+
+    function parseIsoDate(s) {
+      if (!s) return new Date();
+      const d = new Date(s + 'T00:00:00');
+      return Number.isNaN(d.getTime()) ? new Date() : d;
+    }
+
+    function diffDays(startStr, endStr) {
+      const a = parseIsoDate(startStr), b = parseIsoDate(endStr);
+      return Math.max(1, Math.round((b - a) / 86400000) + 1);
+    }
+
+    function isTaskDelayed(t) {
+      if (!t || Number(t.progress || 0) >= 100 || t.type === 'summary') return false;
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      return parseIsoDate(t.end) < today;
+    }
+
+    function renderProgressView() {
+      const tasks = getFilteredProgressTasks();
+      const tbody = document.getElementById('gantt-grid-tbody');
+      const kpiBar = document.getElementById('gantt-kpi-bar');
+      const timelineInner = document.getElementById('gantt-timeline-inner');
+      if (!tbody || !timelineInner || !kpiBar) return;
+
+      const total = tasks.length;
+      const doneCount = tasks.filter(t => Number(t.progress || 0) >= 100).length;
+      const delayedCount = tasks.filter(isTaskDelayed).length;
+      const assignedCount = tasks.reduce((acc, t) => acc + (t.assignments?.length || 0), 0);
+      const avgProgress = total ? Math.round(tasks.reduce((s, t) => s + Number(t.progress || 0), 0) / total) : 0;
+
+      kpiBar.innerHTML = `
+        <span>Tổng task: <strong class="text-[#172b4d]">${total}</strong></span>
+        <span>Tiến độ TB: <strong class="text-[#0079BF]">${avgProgress}%</strong></span>
+        <span>Hoàn thành: <strong class="text-[#519839]">${doneCount}</strong></span>
+        <span>Trễ hạn: <strong class="${delayedCount ? 'text-[#EB5A46]' : 'text-[#172b4d]'}">${delayedCount}</strong></span>
+        <span>Đã giao Zalo/Mail: <strong class="text-[#172b4d]">${assignedCount}</strong></span>
+        <span class="ml-auto hidden sm:inline text-[#5e6c84]">Mẹo: bấm thanh Gantt để sửa nhanh • File .mpp mở bằng MS Project rồi Save As .xml để import chuẩn nhất</span>
+      `;
+
+      if (!tasks.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-10 text-center text-[#5e6c84]">Chưa có công việc nào. Bấm "+ Thêm Task", "Mẫu GMA" hoặc "Import .MPP / .XML".</td></tr>';
+        timelineInner.innerHTML = '';
+        return;
+      }
+
+      tbody.innerHTML = tasks.map(t => {
+        const isSum = t.type === 'summary';
+        const isMile = t.type === 'milestone';
+        const indent = Math.max(0, (String(t.wbs || '').split('.').length - 1)) * 12;
+        const dur = isMile ? 0 : diffDays(t.start, t.end);
+        const safeId = escapeHtml(t.id);
+        const assignCount = t.assignments?.length || 0;
+        const assignBadge = assignCount > 0
+          ? `<span class="px-1.5 py-0.5 rounded bg-[#e0f2fe] text-[#0369a1] font-bold text-[10px]">${assignCount} gửi</span>`
+          : `<span class="text-[#94a3b8] text-[10px]">+ Giao</span>`;
+
+        return `
+          <tr class="gantt-row h-9 ${isSum ? 'gantt-row-summary' : ''}">
+            <td class="px-1.5 text-center font-mono text-[11px] text-[#5e6c84]">${escapeHtml(t.wbs || '')}</td>
+            <td class="px-1.5">
+              <div class="flex items-center" style="padding-left:${indent}px">
+                <span class="mr-1.5 text-[10px]">${isSum ? '▾' : (isMile ? '◆' : '•')}</span>
+                <input type="text" value="${escapeHtml(t.name)}" onchange="updateTaskField('${safeId}', 'name', this.value)"
+                  class="gantt-inline-input ${isSum ? 'font-bold' : ''}" />
+              </div>
+            </td>
+            <td class="px-1 text-center font-mono text-[11px]">${isMile ? '0d' : dur + 'd'}</td>
+            <td class="px-1"><input type="date" value="${escapeHtml(t.start)}" onchange="updateTaskField('${safeId}', 'start', this.value)" class="gantt-inline-input text-[11px] px-0.5" /></td>
+            <td class="px-1"><input type="date" value="${escapeHtml(t.end)}" onchange="updateTaskField('${safeId}', 'end', this.value)" class="gantt-inline-input text-[11px] px-0.5" /></td>
+            <td class="px-1"><input type="number" min="0" max="100" value="${Number(t.progress || 0)}" onchange="updateTaskField('${safeId}', 'progress', Math.max(0, Math.min(100, Number(this.value)||0)))" class="gantt-inline-input text-center text-[11px]" /></td>
+            <td class="px-1"><input type="text" value="${escapeHtml(t.assignee || '')}" onchange="updateTaskField('${safeId}', 'assignee', this.value)" class="gantt-inline-input text-[11px]" /></td>
+            <td class="px-1 text-center">
+              <button type="button" onclick="openAssignTaskModal('${safeId}')" class="px-1.5 py-0.5 rounded hover:bg-[#ebecf0] cursor-pointer">${assignBadge}</button>
+            </td>
+            <td class="px-1 text-center">
+              <button type="button" onclick="openTaskModal('${safeId}')" title="Sửa" class="px-1 text-[#0079BF] hover:bg-[#ebecf0] rounded cursor-pointer">✎</button>
+              <button type="button" onclick="deleteProgressTask('${safeId}')" title="Xóa" class="px-1 text-[#c9372c] hover:bg-[#EB5A46]/15 rounded cursor-pointer">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Render Right Timeline
+      const zoom = document.getElementById('gantt-zoom')?.value || 'week';
+      const pxPerDay = zoom === 'day' ? 36 : (zoom === 'month' ? 12 : 24);
+
+      const minDate = new Date(Math.min(...tasks.map(t => parseIsoDate(t.start).getTime())));
+      const maxDate = new Date(Math.max(...tasks.map(t => parseIsoDate(t.end).getTime())));
+      minDate.setDate(minDate.getDate() - 3);
+      maxDate.setDate(maxDate.getDate() + 7);
+
+      const totalDays = Math.max(21, Math.round((maxDate - minDate) / 86400000) + 1);
+      const totalWidth = totalDays * pxPerDay;
+
+      let headerCells = '';
+      for (let i = 0; i < totalDays; i++) {
+        const d = new Date(minDate); d.setDate(minDate.getDate() + i);
+        const isToday = d.toDateString() === new Date().toDateString();
+        const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+        const label = zoom === 'month'
+          ? (d.getDate() === 1 ? `T${d.getMonth() + 1}` : '')
+          : (d.getDate() === 1 || i === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : `${d.getDate()}`);
+        headerCells += `<div style="width:${pxPerDay}px; min-width:${pxPerDay}px" class="h-full border-r border-[#dfe1e6] flex items-center justify-center text-[10px] font-semibold ${isToday ? 'bg-[#EB5A46] text-white' : (isWeekend ? 'bg-[#dfe1e6]/60 text-[#5e6c84]' : 'text-[#42526e]')}">${label}</div>`;
+      }
+
+      const todayOffsetDays = (new Date(new Date().setHours(0,0,0,0)) - minDate) / 86400000;
+      const todayLineHtml = (todayOffsetDays >= 0 && todayOffsetDays <= totalDays)
+        ? `<div class="gantt-today-line" style="left:${todayOffsetDays * pxPerDay}px"></div>`
+        : '';
+
+      const barsHtml = tasks.map(t => {
+        const startOffset = (parseIsoDate(t.start) - minDate) / 86400000;
+        const durDays = t.type === 'milestone' ? 0 : diffDays(t.start, t.end);
+        const left = startOffset * pxPerDay;
+        const width = t.type === 'milestone' ? 14 : Math.max(12, durDays * pxPerDay);
+        const pct = Math.max(0, Math.min(100, Number(t.progress || 0)));
+        const cls = t.type === 'summary' ? 'summary'
+          : (t.type === 'milestone' ? 'milestone'
+          : (pct >= 100 ? 'done' : (isTaskDelayed(t) ? 'delayed' : '')));
+
+        return `
+          <div class="h-9 border-b border-[#ebecf0] relative flex items-center" style="width:${totalWidth}px">
+            <div class="gantt-bar ${cls}" style="left:${left}px; width:${width}px"
+                 title="${escapeHtml(t.wbs)} ${escapeHtml(t.name)} (${t.start} → ${t.end}, ${pct}%)"
+                 onclick="openTaskModal('${escapeHtml(t.id)}')">
+              ${t.type !== 'milestone' ? `<div class="gantt-bar-progress" style="width:${pct}%"></div>` : ''}
+            </div>
+            ${t.type !== 'summary' ? `<span class="absolute text-[10px] font-semibold text-[#42526e] whitespace-nowrap pointer-events-none" style="left:${left + width + 6}px">${pct}% ${escapeHtml(t.assignee || '')}</span>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      timelineInner.style.width = `${totalWidth}px`;
+      timelineInner.innerHTML = `
+        <div class="h-10 bg-[#ebecf0] border-b border-[#dfe1e6] sticky top-0 z-10 flex">${headerCells}</div>
+        <div class="relative">
+          ${todayLineHtml}
+          ${barsHtml}
+        </div>
+      `;
+    }
+
+    window.updateTaskField = (id, field, value) => {
+      const list = getProgressTasks();
+      const t = list.find(x => x.id === id);
+      if (!t) return;
+      t[field] = value;
+      setProgressTasks(list);
+      renderProgressView();
+    };
+
+    window.deleteProgressTask = (id) => {
+      const list = getProgressTasks().filter(x => x.id !== id);
+      setProgressTasks(list);
+      renderProgressView();
+      showToast('Đã xóa Task tiến độ');
+    };
+
+    window.loadSampleProgress = () => {
+      setProgressTasks(JSON.parse(JSON.stringify(DEFAULT_PROGRESS_TASKS)));
+      renderProgressView();
+      showToast('Đã nạp dữ liệu mẫu tiến độ GMA');
+    };
+
+    window.openTaskModal = (id) => {
+      const t = id ? getProgressTasks().find(x => x.id === id) : null;
+      document.getElementById('task-modal-title').textContent = t ? `Sửa Task (WBS ${t.wbs})` : 'Thêm công việc mới (MS Project)';
+      document.getElementById('tk-id').value = t ? t.id : '';
+      document.getElementById('tk-wbs').value = t ? t.wbs : String(getProgressTasks().length + 1);
+      document.getElementById('tk-name').value = t ? t.name : '';
+      document.getElementById('tk-type').value = t ? (t.type || 'task') : 'task';
+      populateProjectSelect(document.getElementById('tk-project'), t ? (t.projectId || '') : (activeProjectId !== 'all' ? activeProjectId : 'gma'));
+      document.getElementById('tk-start').value = t ? t.start : isoDateOffset(0);
+      document.getElementById('tk-end').value = t ? t.end : isoDateOffset(3);
+      document.getElementById('tk-progress').value = t ? Number(t.progress || 0) : 0;
+      document.getElementById('tk-assignee').value = t ? (t.assignee || '') : '';
+      document.getElementById('tk-pred').value = t ? (t.pred || '') : '';
+      document.getElementById('tk-notes').value = t ? (t.notes || '') : '';
+      const m = document.getElementById('task-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
+
+    window.closeTaskModal = () => {
+      const m = document.getElementById('task-modal'); m.classList.add('hidden'); m.classList.remove('flex');
+    };
+
+    window.saveTaskFromModal = () => {
+      const name = document.getElementById('tk-name').value.trim();
+      if (!name) return showToast('Vui lòng nhập tên công việc');
+      const id = document.getElementById('tk-id').value;
+      const list = getProgressTasks();
+      const payload = {
+        id: id || ('tk_' + Date.now().toString(36)),
+        wbs: document.getElementById('tk-wbs').value.trim() || String(list.length + 1),
+        name,
+        type: document.getElementById('tk-type').value,
+        projectId: document.getElementById('tk-project').value,
+        start: document.getElementById('tk-start').value || isoDateOffset(0),
+        end: document.getElementById('tk-end').value || isoDateOffset(3),
+        progress: Math.max(0, Math.min(100, Number(document.getElementById('tk-progress').value) || 0)),
+        assignee: document.getElementById('tk-assignee').value.trim(),
+        pred: document.getElementById('tk-pred').value.trim(),
+        notes: document.getElementById('tk-notes').value.trim(),
+        assignments: []
+      };
+      if (id) {
+        const idx = list.findIndex(x => x.id === id);
+        if (idx >= 0) {
+          payload.assignments = list[idx].assignments || [];
+          list[idx] = payload;
+        }
+      } else {
+        list.push(payload);
+      }
+      setProgressTasks(list);
+      closeTaskModal();
+      renderProgressView();
+      showToast(id ? 'Đã cập nhật Task' : 'Đã thêm Task mới');
+    };
+
+    // === IMPORT .MPP / .XML (MS Project) / .CSV ===
+    window.handleImportMppFile = async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+
+      if (ext === 'mpp') {
+        showToast('Trình duyệt không giải mã trực tiếp nhị phân .mpp. Vui lòng mở file bằng MS Project → Save As → XML (*.xml) hoặc CSV rồi import lại.');
+        alert(
+          'HƯỚNG DẪN IMPORT FILE .MPP\n\n' +
+          'File "' + file.name + '" là định dạng nhị phân độc quyền của Microsoft Project.\n' +
+          'Để đưa đầy đủ WBS, ngày bắt đầu/kết thúc, % hoàn thành vào web:\n' +
+          '1. Mở file .mpp trong Microsoft Project\n' +
+          '2. Chọn File → Save As → chọn "XML Format (*.xml)"\n' +
+          '3. Bấm lại "Import .MPP / .XML" và chọn file .xml vừa xuất.'
+        );
+        return;
+      }
+
+      try {
+        const text = await file.text();
+        let imported = [];
+        if (ext === 'xml') {
+          imported = parseMsProjectXml(text);
+        } else if (ext === 'csv') {
+          imported = parseProgressCsv(text);
+        } else if (ext === 'json') {
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) imported = parsed;
+        }
+
+        if (!imported.length) {
+          return showToast('Không đọc được task nào từ file. Kiểm tra định dạng XML/CSV.');
+        }
+
+        setProgressTasks(imported);
+        renderProgressView();
+        showToast(`Đã import thành công ${imported.length} task từ ${file.name}`);
+      } catch (err) {
+        showToast(`Lỗi import: ${err.message}`);
+      }
+    };
+
+    function parseMsProjectXml(xmlText) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, 'application/xml');
+      const taskNodes = Array.from(doc.getElementsByTagName('Task'));
+      const projId = activeProjectId !== 'all' ? activeProjectId : 'gma';
+      const out = [];
+      for (const node of taskNodes) {
+        const getVal = (tag) => node.getElementsByTagName(tag)[0]?.textContent?.trim() || '';
+        const name = getVal('Name');
+        const uid = getVal('UID');
+        if (!name || uid === '0') continue;
+        const isSummary = getVal('Summary') === '1';
+        const isMilestone = getVal('Milestone') === '1';
+        const startRaw = getVal('Start').slice(0, 10) || isoDateOffset(0);
+        const endRaw = getVal('Finish').slice(0, 10) || startRaw;
+        const pct = Number(getVal('PercentComplete') || 0);
+        const wbs = getVal('WBS') || getVal('OutlineNumber') || String(out.length + 1);
+        const notes = getVal('Notes');
+        out.push({
+          id: 'xml_' + (uid || out.length) + '_' + Date.now().toString(36).slice(-3),
+          wbs, name,
+          type: isSummary ? 'summary' : (isMilestone ? 'milestone' : 'task'),
+          projectId: projId,
+          start: startRaw, end: endRaw,
+          progress: isNaN(pct) ? 0 : pct,
+          assignee: '', pred: '', notes, assignments: []
+        });
+      }
+      return out;
+    }
+
+    function parseProgressCsv(csvText) {
+      const lines = csvText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 2) return [];
+      const projId = activeProjectId !== 'all' ? activeProjectId : 'gma';
+      const out = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map(s => s.replace(/^"|"$/g, '').trim());
+        if (!cols[1] && !cols[0]) continue;
+        out.push({
+          id: 'csv_' + i + '_' + Date.now().toString(36).slice(-3),
+          wbs: cols[0] || String(i),
+          name: cols[1] || 'Task ' + i,
+          type: 'task',
+          projectId: projId,
+          start: cols[2] || isoDateOffset(0),
+          end: cols[3] || cols[2] || isoDateOffset(2),
+          progress: Number(cols[4] || 0) || 0,
+          assignee: cols[5] || '',
+          pred: cols[6] || '',
+          notes: cols[7] || '',
+          assignments: []
+        });
+      }
+      return out;
+    }
+
+    function downloadTextFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    window.exportProgressXml = () => {
+      const tasks = getFilteredProgressTasks();
+      const xmlItems = tasks.map((t, idx) => `
+    <Task>
+      <UID>${idx + 1}</UID>
+      <ID>${idx + 1}</ID>
+      <Name>${escapeHtml(t.name)}</Name>
+      <WBS>${escapeHtml(t.wbs)}</WBS>
+      <OutlineLevel>${String(t.wbs || '').split('.').length}</OutlineLevel>
+      <Summary>${t.type === 'summary' ? 1 : 0}</Summary>
+      <Milestone>${t.type === 'milestone' ? 1 : 0}</Milestone>
+      <Start>${t.start}T08:00:00</Start>
+      <Finish>${t.end}T17:00:00</Finish>
+      <PercentComplete>${Number(t.progress || 0)}</PercentComplete>
+      <Notes>${escapeHtml(t.notes || '')}</Notes>
+    </Task>`).join('');
+      const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Name>GMA Progress</Name>
+  <Tasks>${xmlItems}
+  </Tasks>
+</Project>`;
+      downloadTextFile('gma_tien_do_msproject.xml', xml, 'application/xml;charset=utf-8');
+      showToast('Đã xuất file XML (mở trực tiếp được bằng MS Project)');
+    };
+
+    window.exportProgressCsv = () => {
+      const tasks = getFilteredProgressTasks();
+      const rows = [['WBS', 'Task Name', 'Start', 'Finish', 'Percent', 'Assignee', 'Predecessor', 'Notes'].join(',')];
+      tasks.forEach(t => {
+        rows.push([t.wbs, `"${String(t.name).replace(/"/g, '""')}"`, t.start, t.end, t.progress, `"${String(t.assignee || '').replace(/"/g, '""')}"`, t.pred || '', `"${String(t.notes || '').replace(/"/g, '""')}"`].join(','));
+      });
+      downloadTextFile('gma_tien_do.csv', '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8');
+      showToast('Đã xuất file CSV');
+    };
+
+    // === ASSIGN TASK TO ZALO / MAIL ===
+    window.openAssignTaskModal = (taskId) => {
+      const tasks = getProgressTasks();
+      const taskSel = document.getElementById('as-task-select');
+      taskSel.innerHTML = tasks.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === taskId ? 'selected' : ''}>[${escapeHtml(t.wbs)}] ${escapeHtml(t.name)} (${t.progress}%)</option>`).join('');
+
+      const linkSel = document.getElementById('as-link-card');
+      linkSel.innerHTML = `<option value="">-- Không chèn thẻ nguồn --</option>` +
+        cards.slice(0, 40).map(c => `<option value="${escapeHtml(c.id)}">[${c.source.toUpperCase()}] ${escapeHtml(c.sender)} — ${escapeHtml(c.title.slice(0, 55))}</option>`).join('');
+
+      onAssignChannelChange();
+      updateAssignPreview();
+      const m = document.getElementById('assign-task-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+    };
+
+    window.closeAssignTaskModal = () => {
+      const m = document.getElementById('assign-task-modal'); m.classList.add('hidden'); m.classList.remove('flex');
+    };
+
+    window.onAssignChannelChange = () => {
+      const ch = document.getElementById('as-channel').value;
+      const dl = document.getElementById('as-target-list');
+      const rules = getGroupRules();
+      const zaloNames = Object.entries(rules).map(([gid, r]) => r.name ? `${r.name} (${gid})` : gid);
+      const cardSenders = Array.from(new Set(cards.map(c => c.sender).filter(Boolean))).slice(0, 20);
+      dl.innerHTML = (ch === 'mail' ? cardSenders : [...zaloNames, ...cardSenders])
+        .map(x => `<option value="${escapeHtml(x)}"></option>`).join('');
+      updateAssignPreview();
+    };
+
+    window.updateAssignPreview = () => {
+      const taskId = document.getElementById('as-task-select').value;
+      const t = getProgressTasks().find(x => x.id === taskId);
+      const cardId = document.getElementById('as-link-card').value;
+      const linked = cardId ? cards.find(c => String(c.id) === String(cardId)) : null;
+      if (!t) return;
+      const lines = [
+        `📌 [GIAO VIỆC - WBS ${t.wbs}] ${t.name}`,
+        `📅 Tiến độ: ${t.start} → ${t.end} (Hiện tại: ${t.progress}%)`,
+        `👷 Phụ trách: ${t.assignee || 'Chưa phân công'}`,
+        t.notes ? `📝 Yêu cầu: ${t.notes}` : '',
+        linked ? `🔗 Tham chiếu [${linked.source.toUpperCase()}]: ${linked.sender} — "${linked.title}"` : ''
+      ].filter(Boolean);
+      document.getElementById('as-message').value = lines.join('\n');
+    };
+
+    window.copyAssignMessage = () => {
+      navigator.clipboard?.writeText(document.getElementById('as-message').value || '');
+      showToast('Đã sao chép nội dung giao việc');
+    };
+
+    window.submitAssignTask = async () => {
+      const taskId = document.getElementById('as-task-select').value;
+      const channel = document.getElementById('as-channel').value;
+      const target = document.getElementById('as-target').value.trim();
+      const message = document.getElementById('as-message').value.trim();
+      const alsoKanban = document.getElementById('as-also-kanban').checked;
+      if (!target) return showToast('Vui lòng chọn hoặc nhập Nhóm Zalo / Email nhận');
+
+      const list = getProgressTasks();
+      const t = list.find(x => x.id === taskId);
+      if (!t) return;
+
+      t.assignments = t.assignments || [];
+      t.assignments.push({ channel, target, message, sentAt: new Date().toISOString() });
+      setProgressTasks(list);
+
+      if (alsoKanban) {
+        const now = new Date();
+        allCards.unshift({
+          id: `TASK-${t.wbs}-${Date.now().toString(36).slice(-3)}`,
+          col: 'action',
+          source: channel === 'mail' ? 'mail' : 'zalo',
+          tab_type: 'work',
+          projectId: t.projectId || 'gma',
+          title: `[Giao việc WBS ${t.wbs}] ${t.name}`,
+          sender: target,
+          rawSender: target,
+          responder: t.assignee || 'SB',
+          groupId: extractGroupId(target),
+          avatars: ['SB'],
+          labels: [channel === 'mail' ? 'Mail' : 'Zalo', 'Gấp'],
+          time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+          due: `Hạn ${t.end}`,
+          dueType: 'today',
+          desc: message,
+          checklist: [], comments: [], attachments: 0, link: '#'
+        });
+        rebuildVisibleCardsFromAll();
+      }
+
+      const cfg = getConfig();
+      if (cfg.webhook) {
+        try {
+          await fetch(cfg.webhook, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'assign_task',
+              source: channel,
+              target,
+              task: { id: t.id, wbs: t.wbs, name: t.name, start: t.start, end: t.end, progress: t.progress, assignee: t.assignee },
+              message
+            })
+          });
+          showToast(`Đã gắn & gửi task tới Webhook n8n (${target})`);
+        } catch {
+          showToast('Đã lưu trên bảng (chưa gửi được tới Webhook n8n)');
+        }
+      } else {
+        showToast(`Đã gắn task vào ${target} & tạo thẻ Kanban`);
+      }
+
+      closeAssignTaskModal();
+      renderAll();
+    };
+
   </script>
 </body>
 </html>
