@@ -514,6 +514,7 @@
             <button type="button" onclick="markModalDone()" class="w-full h-8 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-xs font-semibold cursor-pointer">Đánh dấu Hoàn thành</button>
             <button type="button" onclick="openModalLink()" class="w-full h-8 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-xs font-semibold cursor-pointer">Mở liên kết gốc ↗</button>
             <button type="button" onclick="deleteModalCard()" class="w-full h-8 rounded bg-[#EB5A46]/15 hover:bg-[#EB5A46]/25 text-[#c9372c] text-xs font-semibold cursor-pointer">Ẩn thẻ trên bảng</button>
+            <button type="button" onclick="deleteCardPermanentlyFromSupabase(window.__activeCardId)" class="w-full h-8 rounded bg-[#EB5A46] hover:bg-[#cf4734] text-white text-xs font-semibold cursor-pointer">Xóa vĩnh viễn (Supabase)</button>
           </div>
         </div>
       </div>
@@ -637,6 +638,8 @@
           </div>
         </div>
         <div class="pt-2 border-t border-[#ebecf0] flex flex-wrap items-center gap-2">
+          <button type="button" onclick="pushUiStateToSupabase(true)" class="h-8 px-3 rounded bg-[#519839] hover:bg-[#49852e] text-white font-semibold cursor-pointer">☁ Lưu lên Cloud</button>
+          <button type="button" onclick="pullUiStateFromSupabase(true)" class="h-8 px-3 rounded bg-[#0079BF] hover:bg-[#026aa7] text-white font-semibold cursor-pointer">⬇ Tải từ Cloud</button>
           <button type="button" onclick="exportFullBackup()" class="h-8 px-3 rounded bg-[#172b4d] hover:bg-[#0f172a] text-white font-semibold cursor-pointer">⬇ Backup JSON</button>
           <label class="h-8 px-3 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-[#172b4d] font-semibold cursor-pointer inline-flex items-center">
             ⬆ Khôi phục JSON
@@ -672,6 +675,7 @@
             <input type="file" accept=".json" class="hidden" onchange="importZaloDirectoryFile(event)" />
           </label>
         </div>
+
         <div class="flex flex-wrap items-center justify-between gap-2">
           <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
             <input id="gm-hide-unlisted" type="checkbox" class="w-3.5 h-3.5 cursor-pointer" />
@@ -681,39 +685,29 @@
             <button type="button" onclick="toggleAllGroupRules(true)" class="h-7 px-2.5 rounded bg-[#e0f2fe] hover:bg-[#bae6fd] text-[#0369a1] text-[11px] font-semibold cursor-pointer">✓ Chọn tất cả</button>
             <button type="button" onclick="toggleAllGroupRules(false)" class="h-7 px-2.5 rounded bg-[#fee2e2] hover:bg-[#fecaca] text-[#b91c1c] text-[11px] font-semibold cursor-pointer">✕ Bỏ tất cả</button>
           </div>
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
-              <input id="gm-hide-unlisted" type="checkbox" class="w-3.5 h-3.5 cursor-pointer" />
-              <span><strong>Chỉ xem nhóm đã duyệt:</strong> Ẩn mặc định các nhóm mới chưa được tích chọn.</span>
-            </label>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="toggleAllGroupRules(true)" class="h-7 px-2.5 rounded bg-[#e0f2fe] hover:bg-[#bae6fd] text-[#0369a1] text-[11px] font-semibold cursor-pointer">✓ Chọn tất cả</button>
-              <button type="button" onclick="toggleAllGroupRules(false)" class="h-7 px-2.5 rounded bg-[#fee2e2] hover:bg-[#fecaca] text-[#b91c1c] text-[11px] font-semibold cursor-pointer">✕ Bỏ tất cả</button>
-            </div>
-          </div>
-
-          <!-- Ô tìm kiếm nhóm Zalo -->
-          <div class="flex items-center gap-2">
-            <div class="relative flex-1">
-              <input
-                id="gm-search"
-                type="text"
-                placeholder="Tìm theo tên nhóm, ID hoặc dự án (không cần dấu)..."
-                oninput="filterGroupManagerRows()"
-                class="w-full h-8 pl-3 pr-8 rounded bg-white border border-[#dfe1e6] text-xs focus:outline-none focus:border-[#0079BF]"
-              />
-              <button
-                id="gm-search-clear"
-                type="button"
-                onclick="clearGroupManagerSearch()"
-                class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-[#5e6c84] hover:text-[#172b4d] text-xs cursor-pointer"
-                title="Xóa tìm kiếm"
-              >✕</button>
-            </div>
-            <span id="gm-search-count" class="text-[11px] text-[#5e6c84] whitespace-nowrap"></span>
-          </div>
-
         </div>
+
+        <!-- Ô tìm kiếm nhóm Zalo -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <input
+              id="gm-search"
+              type="text"
+              placeholder="Tìm theo tên nhóm, ID hoặc dự án (không cần dấu)..."
+              oninput="filterGroupManagerRows()"
+              class="w-full h-8 pl-3 pr-8 rounded bg-white border border-[#dfe1e6] text-xs focus:outline-none focus:border-[#0079BF]"
+            />
+            <button
+              id="gm-search-clear"
+              type="button"
+              onclick="clearGroupManagerSearch()"
+              class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-[#5e6c84] hover:text-[#172b4d] text-xs cursor-pointer"
+              title="Xóa tìm kiếm"
+            >✕</button>
+          </div>
+          <span id="gm-search-count" class="text-[11px] text-[#5e6c84] whitespace-nowrap"></span>
+        </div>
+
         <div class="overflow-x-auto border border-[#dfe1e6] rounded-md max-h-[50vh] overflow-y-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead class="bg-[#f4f5f7] border-b border-[#dfe1e6] text-[11px] font-bold uppercase text-[#5e6c84] sticky top-0">
@@ -939,6 +933,8 @@
         cardOrder: 'gma_card_order_v1',
         progress: 'gma_progress_tasks_v1'
       };
+
+      const REMOTE_STATE_KEY = 'gma_ui_state_v1';
 
       const DEFAULT_COLUMNS = [
         { id: 'action', title: 'Cần xử lý (Action Items)', sort: 'manual' },
@@ -1390,6 +1386,123 @@
         } catch (err) {
           logEvent('ERROR', 'SUPABASE', `PATCH fail: ${err.message}`);
         }
+      }
+
+      async function pushUiStateToSupabase(showMsg = false) {
+        const cfg = getConfig();
+        if (!cfg.url || !cfg.key) {
+          if (showMsg) showToast('Chưa cấu hình Supabase URL/Key');
+          return false;
+        }
+        const payload = {
+          projects: getProjects(),
+          groupRules: getGroupRules(),
+          hideUnlisted: getHideUnlistedSetting(),
+          columns: getColumnsConfig(),
+          cardOrder: getCardOrderMap(),
+          hiddenCards: [...getHiddenCardIds()],
+          progress: getProgressTasks()
+        };
+        try {
+          const { res, ms } = await fetchWithTimeout(
+            `${cfg.url}/rest/v1/app_settings`,
+            {
+              method: 'POST',
+              headers: {
+                apikey: cfg.key,
+                Authorization: `Bearer ${cfg.key}`,
+                'Content-Type': 'application/json',
+                Prefer: 'resolution=merge-duplicates,return=minimal'
+              },
+              body: JSON.stringify({
+                key: REMOTE_STATE_KEY,
+                value: payload,
+                updated_at: new Date().toISOString()
+              })
+            }
+          );
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          logEvent('OK', 'CLOUD_SAVE', `Đã lưu cấu hình lên Supabase (${ms}ms)`);
+          if (showMsg) showToast(`Đã lưu đồng bộ lên Supabase (${ms}ms)`);
+          return true;
+        } catch (err) {
+          logEvent('ERROR', 'CLOUD_SAVE', err.message);
+          if (showMsg) showToast(`Lỗi lưu Supabase: ${err.message}`);
+          return false;
+        }
+      }
+
+      async function pullUiStateFromSupabase(showMsg = false) {
+        const cfg = getConfig();
+        if (!cfg.url || !cfg.key) {
+          if (showMsg) showToast('Chưa cấu hình Supabase URL/Key');
+          return false;
+        }
+        try {
+          const { res, ms } = await fetchWithTimeout(
+            `${cfg.url}/rest/v1/app_settings?key=eq.${encodeURIComponent(REMOTE_STATE_KEY)}&select=value,updated_at`,
+            { headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` } }
+          );
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const rows = await res.json();
+          const remote = rows?.[0]?.value;
+          if (!remote) {
+            if (showMsg) showToast('Chưa có dữ liệu cloud, hãy bấm "Lưu lên Cloud" trước');
+            return false;
+          }
+          if (Array.isArray(remote.projects) && remote.projects.length) setProjects(remote.projects);
+          if (remote.groupRules && typeof remote.groupRules === 'object') setGroupRules(remote.groupRules);
+          if (typeof remote.hideUnlisted === 'boolean') setHideUnlistedSetting(remote.hideUnlisted);
+          if (Array.isArray(remote.columns) && remote.columns.length) setColumnsConfig(remote.columns);
+          if (remote.cardOrder && typeof remote.cardOrder === 'object') setCardOrderMap(remote.cardOrder);
+          if (Array.isArray(remote.hiddenCards)) store.set(KEYS.hiddenCards, remote.hiddenCards);
+          if (Array.isArray(remote.progress)) setProgressTasks(remote.progress);
+
+          rebuildVisibleCardsFromAll();
+          renderAll();
+          logEvent('OK', 'CLOUD_LOAD', `Đã tải cấu hình từ Supabase (${ms}ms)`);
+          if (showMsg) showToast(`Đã tải cấu hình từ Cloud (${ms}ms)`);
+          return true;
+        } catch (err) {
+          logEvent('ERROR', 'CLOUD_LOAD', err.message);
+          if (showMsg) showToast(`Lỗi tải Cloud: ${err.message}`);
+          return false;
+        }
+      }
+
+      async function deleteCardPermanentlyFromSupabase(cardIdOrKey) {
+        const groupObj = findCardOrGroupById(cardIdOrKey);
+        const members = groupObj?._groupedMembers || state.allCards.filter(x => String(x.id) === String(cardIdOrKey));
+        if (!members.length) return;
+        if (!confirm(`Xóa VĨNH VIỄN ${members.length} bản ghi này khỏi Supabase?`)) return;
+
+        const cfg = getConfig();
+        if (!cfg.url || !cfg.key) return showToast('Chưa cấu hình Supabase');
+
+        let okCount = 0;
+        for (const m of members) {
+          if (m.dbId == null) continue;
+          try {
+            const { res } = await fetchWithTimeout(
+              `${cfg.url}/rest/v1/unified_notifications?id=eq.${encodeURIComponent(m.dbId)}`,
+              {
+                method: 'DELETE',
+                headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` }
+              }
+            );
+            if (res.ok) okCount++;
+            else logEvent('ERROR', 'DELETE', `id=${m.dbId} -> HTTP ${res.status}`);
+          } catch (err) {
+            logEvent('ERROR', 'DELETE', err.message);
+          }
+        }
+        const removedKeys = new Set(members.map(m => String(m.id)));
+        state.allCards = state.allCards.filter(c => !removedKeys.has(String(c.id)));
+        members.forEach(m => state.selectedCardIds.delete(String(m.id)));
+        rebuildVisibleCardsFromAll();
+        renderAll();
+        window.closeCardModal();
+        showToast(`Đã xóa vĩnh viễn ${okCount}/${members.length} tin trên Supabase`);
       }
 
       async function testWebhookPing() {
@@ -2030,7 +2143,8 @@
       Object.assign(window, {
         onDragStart, onDragEnd, onDragOver, onDragLeave, onDrop,
         onCardDragOver, onCardDragLeave, onCardDrop,
-        fetchNotificationsFromSupabase, testWebhookPing, exportFullBackup, importFullBackup, resetColumnsToDefault,
+        fetchNotificationsFromSupabase, pushUiStateToSupabase, pullUiStateFromSupabase, deleteCardPermanentlyFromSupabase,
+        testWebhookPing, exportFullBackup, importFullBackup, resetColumnsToDefault,
         addNewColumn,
 
         toggleDebugDrawer() {
@@ -2140,6 +2254,7 @@
         openCardModal(id) {
           const c = findCardOrGroupById(id); if (!c) return;
           state.activeCardId = c.id;
+          window.__activeCardId = c.id;
           document.getElementById('modal-title-input').value = c.title;
           populateColumnSelect(document.getElementById('modal-col-select'), c.col);
           populateProjectSelect(document.getElementById('modal-project-select'), c.projectId || '');
@@ -2153,7 +2268,7 @@
           renderModalChecklistAndComments(c);
           const m = document.getElementById('card-modal'); m.classList.remove('hidden'); m.classList.add('flex');
         },
-        closeCardModal() { const m = document.getElementById('card-modal'); m.classList.add('hidden'); m.classList.remove('flex'); state.activeCardId = null; },
+        closeCardModal() { const m = document.getElementById('card-modal'); m.classList.add('hidden'); m.classList.remove('flex'); state.activeCardId = null; window.__activeCardId = null; },
         moveModalCardColumn(newCol) {
           const groupObj = findCardOrGroupById(state.activeCardId);
           (groupObj?._groupedMembers || state.allCards.filter(x => String(x.id) === String(state.activeCardId))).forEach(m => {
@@ -2245,7 +2360,7 @@
           setGroupRules(state.draftGroupRules);
           setHideUnlistedSetting(document.getElementById('gm-hide-unlisted').checked);
           updateDirectoryBadge(); rebuildVisibleCardsFromAll(); renderAll(); window.closeGroupManagerModal();
-          showToast('Đã lưu cấu hình nhóm');
+          pushUiStateToSupabase(true);
         },
         async importZaloDirectoryFile(event) {
           const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
@@ -2682,23 +2797,26 @@
         }
       });
 
-    document.addEventListener('keydown', (e) => {
-  if (!e.key) return;
-  const key = e.key.toLowerCase();
-  const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
-
-  if ((e.ctrlKey || e.metaKey) && key === 'k') {
-    e.preventDefault(); document.getElementById('search-input')?.focus(); return;
-  }
-  if (e.key === 'Escape') {
-    // Giữ nguyên phần đóng modal bên trong này của bạn (dòng 2691-2696)
-    return;
-  }
-  if (!inInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    if (key === 'r') fetchNotificationsFromSupabase(false);
-    if (key === 'd') window.toggleDebugDrawer();
-  }
-});
+      document.addEventListener('keydown', (e) => {
+        if (!e.key) return;
+        const keyLower = e.key.toLowerCase();
+        const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+        if ((e.ctrlKey || e.metaKey) && keyLower === 'k') {
+          e.preventDefault(); document.getElementById('search-input')?.focus(); return;
+        }
+        if (e.key === 'Escape') {
+          ['card-modal', 'project-modal', 'ai-modal', 'config-modal', 'group-modal', 'directory-modal', 'task-modal', 'assign-task-modal', 'quick-add-modal'].forEach(id => {
+            const m = document.getElementById(id); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+          });
+          document.getElementById('theme-menu')?.classList.add('hidden');
+          if (state.openColMenuId) { state.openColMenuId = null; renderKanban(); }
+          return;
+        }
+        if (!inInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (keyLower === 'r') fetchNotificationsFromSupabase(false);
+          if (keyLower === 'd') window.toggleDebugDrawer();
+        }
+      });
 
       // Boot
       const savedTheme = localStorage.getItem(KEYS.theme);
@@ -2710,54 +2828,55 @@
       fetchNotificationsFromSupabase(true);
       restartAutoSync();
     })();
-function normalizeViGm(str) {
-  return (str || '')
-    .toString()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .trim();
-}
 
-function filterGroupManagerRows() {
-  const input = document.getElementById('gm-search');
-  const clearBtn = document.getElementById('gm-search-clear');
-  const countEl = document.getElementById('gm-search-count');
-  const keyword = normalizeViGm(input.value);
+    function normalizeViGm(str) {
+      return (str || '')
+        .toString()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .trim();
+    }
 
-  clearBtn.classList.toggle('hidden', !keyword);
+    function filterGroupManagerRows() {
+      const input = document.getElementById('gm-search');
+      const clearBtn = document.getElementById('gm-search-clear');
+      const countEl = document.getElementById('gm-search-count');
+      const keyword = normalizeViGm(input.value);
 
-  const container = input.closest('.space-y-4');
-  const rows = container ? container.querySelectorAll('tbody tr') : [];
-  let visible = 0;
+      clearBtn.classList.toggle('hidden', !keyword);
 
-  rows.forEach((row) => {
-    const idText = row.cells[1]?.textContent || '';
-    const nameInput = row.cells[2]?.querySelector('input');
-    const nameText = nameInput ? nameInput.value : (row.cells[2]?.textContent || '');
-    const projSelect = row.cells[3]?.querySelector('select');
-    const projText = projSelect ? (projSelect.options[projSelect.selectedIndex]?.text || '') : '';
+      const container = input.closest('.space-y-4');
+      const rows = container ? container.querySelectorAll('tbody tr') : [];
+      let visible = 0;
 
-    const haystack = normalizeViGm(`${idText} ${nameText} ${projText}`);
-    const match = !keyword || haystack.includes(keyword);
+      rows.forEach((row) => {
+        const idText = row.cells[1]?.textContent || '';
+        const nameInput = row.cells[2]?.querySelector('input');
+        const nameText = nameInput ? nameInput.value : (row.cells[2]?.textContent || '');
+        const projSelect = row.cells[3]?.querySelector('select');
+        const projText = projSelect ? (projSelect.options[projSelect.selectedIndex]?.text || '') : '';
 
-    row.style.display = match ? '' : 'none';
-    if (match) visible++;
-  });
+        const haystack = normalizeViGm(`${idText} ${nameText} ${projText}`);
+        const match = !keyword || haystack.includes(keyword);
 
-  if (countEl) {
-    countEl.textContent = keyword ? `${visible}/${rows.length} nhóm` : '';
-  }
-}
+        row.style.display = match ? '' : 'none';
+        if (match) visible++;
+      });
 
-function clearGroupManagerSearch() {
-  const input = document.getElementById('gm-search');
-  input.value = '';
-  filterGroupManagerRows();
-  input.focus();
-}
+      if (countEl) {
+        countEl.textContent = keyword ? `${visible}/${rows.length} nhóm` : '';
+      }
+    }
 
+    function clearGroupManagerSearch() {
+      const input = document.getElementById('gm-search');
+      input.value = '';
+      filterGroupManagerRows();
+      input.focus();
+    }
   </script>
 </body>
 </html>
+```[cite: 6]
