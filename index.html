@@ -46,6 +46,33 @@
       background: #f0f7ff;
     }
     .trello-card.dragging { opacity: 0.55; transform: rotate(2deg); }
+    .trello-card.grouped-card {
+      border-left: 3.5px solid #0079BF;
+    }
+    .grouped-msg-list {
+      margin: 6px 0 6px;
+      padding-left: 14px;
+      list-style: disc;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .grouped-msg-list li {
+      font-size: 11.5px;
+      line-height: 1.38;
+      color: #334155;
+      word-break: break-word;
+    }
+    .responder-tag {
+      display: inline-block;
+      font-weight: 600;
+      color: #0f172a;
+      background: #eef2ff;
+      border-radius: 4px;
+      padding: 0 5px;
+      margin-right: 4px;
+      font-size: 10.5px;
+    }
     .trello-list {
       background: #ebecf0;
       border-radius: 10px;
@@ -190,6 +217,10 @@
         <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-[#FF9F1A]"></span>
         <span id="sync-status-text">Sync: Đang kiểm tra Supabase...</span>
       </button>
+      <button id="group-same-id-btn" type="button" onclick="toggleGroupSameId()" title="Gộp các thẻ cùng ID vào 1 ô"
+        class="h-7 px-2.5 rounded-[4px] bg-white text-[#172b4d] text-[11px] font-semibold cursor-pointer transition-colors">
+        Gom cùng ID: Bật
+      </button>
       <button id="restore-hidden-btn" type="button" onclick="restoreHiddenCards()" class="hidden h-7 px-2.5 rounded-[4px] bg-white/20 hover:bg-white/30 text-white text-[11px] font-semibold cursor-pointer">
         Khôi phục thẻ đã ẩn (0)
       </button>
@@ -243,8 +274,8 @@
                 <th class="py-2.5 px-3 w-24">Giờ</th>
                 <th class="py-2.5 px-3 w-28">Dự án</th>
                 <th class="py-2.5 px-3 w-24">Nguồn</th>
-                <th class="py-2.5 px-3 min-w-[180px]">Người gửi / Nhóm</th>
-                <th class="py-2.5 px-3 min-w-[260px]">Nội dung</th>
+                <th class="py-2.5 px-3 min-w-[180px]">Nhóm / Người gửi</th>
+                <th class="py-2.5 px-3 min-w-[260px]">Nội dung &amp; Người trả lời</th>
                 <th class="py-2.5 px-3 w-40">Cột / Trạng thái</th>
                 <th class="py-2.5 px-3 w-20 text-right">Thao tác</th>
               </tr>
@@ -289,7 +320,7 @@
             </div>
             <div>
               <div class="text-xs font-bold text-[#172b4d] mb-1.5">Nội dung chi tiết</div>
-              <textarea id="modal-desc" rows="4" class="w-full p-2.5 rounded bg-white border border-[#dfe1e6] text-xs leading-relaxed"></textarea>
+              <textarea id="modal-desc" rows="5" class="w-full p-2.5 rounded bg-white border border-[#dfe1e6] text-xs leading-relaxed"></textarea>
             </div>
             <div>
               <div class="flex items-center justify-between mb-1.5">
@@ -317,7 +348,8 @@
 
           <div class="sm:col-span-4 space-y-2">
             <div class="bg-white rounded p-2.5 border border-[#dfe1e6] space-y-1.5 text-xs">
-              <div><span class="text-[#5e6c84]">Người gửi:</span> <strong id="modal-sender" class="block break-words"></strong></div>
+              <div><span class="text-[#5e6c84]">Nhóm / Người gửi:</span> <strong id="modal-sender" class="block break-words"></strong></div>
+              <div><span class="text-[#5e6c84]">Người trả lời:</span> <strong id="modal-responder" class="block break-words"></strong></div>
               <div><span class="text-[#5e6c84]">Thời gian:</span> <span id="modal-time" class="font-mono"></span></div>
               <div><span class="text-[#5e6c84]">Hạn xử lý:</span> <span id="modal-due" class="font-semibold"></span></div>
             </div>
@@ -357,70 +389,60 @@
     </div>
   </div>
 
-  <!-- AI Summary Modal (2 phần: 1. Gửi câu hỏi | 2. AI trả lời) -->
+  <!-- AI Summary Modal (giữ 2 khung người hỏi / AI trả lời, xóa prompt mặc định) -->
   <div id="ai-modal" class="fixed inset-0 z-50 hidden items-start justify-center p-3 sm:p-8 bg-black/55 overflow-y-auto" onclick="if(event.target===this) closeAiSummaryModal()">
     <div class="bg-[#f4f5f7] rounded-lg shadow-2xl w-full max-w-3xl overflow-hidden my-auto">
       <div class="px-5 py-3.5 bg-[#172b4d] text-white flex items-center justify-between">
         <div>
-          <h2 class="text-sm sm:text-base font-bold">✨ AI Tóm tắt cuối ngày — Executive Brief</h2>
+          <h2 class="text-sm sm:text-base font-bold">✨ AI Tóm tắt cuối ngày</h2>
           <p id="ai-meta" class="text-[11px] text-white/75 mt-0.5"></p>
         </div>
         <button type="button" onclick="closeAiSummaryModal()" class="p-1.5 rounded hover:bg-white/15 cursor-pointer">✕</button>
       </div>
 
       <div class="p-4 sm:p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-        <!-- Phần 1: Gửi câu hỏi / Prompt -->
         <div class="bg-white rounded-md border border-[#dfe1e6] p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label for="ai-prompt-input" class="text-xs font-bold text-[#172b4d]">1. Gửi câu hỏi / Yêu cầu tóm tắt cho AI</label>
-            <div class="flex flex-wrap gap-1">
-              <button type="button" onclick="setAiQuickPrompt('brief')" class="px-2 py-1 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-[11px] font-semibold cursor-pointer">Báo cáo 4 mục</button>
-              <button type="button" onclick="setAiQuickPrompt('urgent')" class="px-2 py-1 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-[11px] font-semibold cursor-pointer">Việc gấp</button>
-              <button type="button" onclick="setAiQuickPrompt('contractor')" class="px-2 py-1 rounded bg-[#ebecf0] hover:bg-[#dfe1e6] text-[11px] font-semibold cursor-pointer">Theo nhà thầu</button>
-            </div>
+            <label for="ai-prompt-input" class="text-xs font-bold text-[#172b4d]">1. Người hỏi / Yêu cầu gửi AI</label>
+            <span id="ai-provider-badge" class="px-2 py-0.5 rounded bg-[#ebecf0] text-[#172b4d] text-[11px] font-semibold">Webhook n8n</span>
           </div>
-          <textarea id="ai-prompt-input" rows="3"
-            placeholder="Nhập câu hỏi cho AI (vd: Tóm tắt các việc cần xử lý gấp hôm nay, bỏ qua tin chào hỏi và sendBubbleMessage)..."
+          <textarea id="ai-prompt-input" rows="2"
+            placeholder="Nhập câu hỏi cho AI (để trống nếu muốn tóm tắt mặc định)..."
             class="w-full p-2.5 rounded border border-[#dfe1e6] bg-[#fafbfc] focus:bg-white text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#0079BF]"></textarea>
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-[11px] text-[#5e6c84]">
-              <span id="ai-provider-badge" class="px-2 py-0.5 rounded bg-[#ebecf0] text-[#172b4d] font-semibold">Kênh: Webhook n8n</span>
-              <span id="ai-status-text"></span>
-            </div>
+          <div class="flex items-center justify-between gap-2">
+            <span id="ai-status-text" class="text-[11px] text-[#5e6c84]"></span>
             <button id="ai-send-btn" type="button" onclick="sendAiSummaryRequest()"
-              class="h-8 px-4 rounded bg-[#0079BF] hover:bg-[#026aa7] disabled:opacity-60 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
-              <span>Gửi AI Tóm tắt</span>
+              class="h-8 px-4 rounded bg-[#0079BF] hover:bg-[#026aa7] disabled:opacity-60 text-white text-xs font-bold cursor-pointer">
+              Gửi AI Tóm tắt
             </button>
           </div>
         </div>
 
-        <!-- Phần 2: AI trả lời -->
         <div class="bg-white rounded-md border border-[#dfe1e6] p-3.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold text-[#172b4d]">2. AI trả lời</span>
+            <span class="text-xs font-bold text-[#172b4d]">2. Người trả lời (AI)</span>
             <span id="ai-response-meta" class="text-[11px] text-[#5e6c84]">Chưa gửi yêu cầu</span>
           </div>
-          <div id="ai-answer-box" class="min-h-[160px] max-h-[300px] overflow-y-auto p-3 rounded bg-[#0f172a] text-[#e2e8f0] text-xs leading-relaxed whitespace-pre-wrap font-mono">Bấm "Gửi AI Tóm tắt" ở bước 1 để nhận phản hồi từ AI.</div>
+          <div id="ai-answer-box" class="min-h-[170px] max-h-[320px] overflow-y-auto p-3 rounded bg-[#0f172a] text-[#e2e8f0] text-xs leading-relaxed whitespace-pre-wrap font-mono">Bấm "Gửi AI Tóm tắt" để nhận phản hồi từ AI.</div>
         </div>
 
-        <!-- Dữ liệu thô gửi kèm (thu gọn) -->
         <details class="bg-white rounded-md border border-[#dfe1e6] px-3.5 py-2 text-xs">
-          <summary class="cursor-pointer font-semibold text-[#5e6c84]">Xem danh sách thẻ (Markdown) gửi kèm cho AI</summary>
-          <pre id="ai-context-preview" class="mt-2 whitespace-pre-wrap text-[11px] bg-[#f4f5f7] p-2.5 rounded border border-[#dfe1e6] max-h-40 overflow-y-auto"></pre>
+          <summary class="cursor-pointer font-semibold text-[#5e6c84]">Xem danh sách thẻ (Markdown)</summary>
+          <pre id="ai-context-preview" class="mt-2 whitespace-pre-wrap text-[11px] bg-[#f4f5f7] p-2.5 rounded border border-[#dfe1e6] max-h-44 overflow-y-auto"></pre>
         </details>
       </div>
 
       <div class="px-5 py-3 bg-[#ebecf0] border-t border-[#dfe1e6] flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onclick="copyAiAnswer()" class="h-8 px-3 rounded bg-white border border-[#dfe1e6] hover:bg-[#f4f5f7] text-xs font-semibold cursor-pointer">Sao chép câu trả lời AI</button>
+        <button type="button" onclick="copyAiAnswer()" class="h-8 px-3 rounded bg-white border border-[#dfe1e6] hover:bg-[#f4f5f7] text-xs font-semibold cursor-pointer">Sao chép tóm tắt</button>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="copyAiMarkdown()" class="h-8 px-3 rounded bg-white border border-[#dfe1e6] hover:bg-[#f4f5f7] text-xs font-semibold cursor-pointer">Sao chép Markdown thẻ</button>
+          <button type="button" onclick="copyAiMarkdown()" class="h-8 px-3 rounded bg-white border border-[#dfe1e6] hover:bg-[#f4f5f7] text-xs font-semibold cursor-pointer">Sao chép Markdown</button>
           <button type="button" onclick="closeAiSummaryModal()" class="h-8 px-3 rounded bg-[#172b4d] text-white text-xs font-semibold cursor-pointer">Đóng</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Config Modal (Đã xóa phần HTML bị trùng lặp) -->
+  <!-- Config Modal -->
   <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55" onclick="if(event.target===this) closeConfigModal()">
     <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
       <div class="px-5 py-3.5 border-b border-[#dfe1e6] flex items-center justify-between">
@@ -549,7 +571,7 @@
             </select>
           </div>
           <div>
-            <label class="block font-semibold mb-1">Người gửi / Nhóm</label>
+            <label class="block font-semibold mb-1">Nhóm / Người gửi</label>
             <input id="qa-sender" type="text" class="w-full h-9 px-3 rounded border border-[#dfe1e6]" />
           </div>
         </div>
@@ -582,24 +604,17 @@
       'ZL': '#0079BF', 'ML': '#EB5A46'
     };
 
-    const DEFAULT_PROJECTS = [
-      { id: 'gma', name: 'GMA' }
-    ];
+    const DEFAULT_PROJECTS = [{ id: 'gma', name: 'GMA' }];
 
     const SAMPLE_CARDS = [
       {
         id: 'GMA-101', col: 'action', source: 'zalo', tab_type: 'work', projectId: 'gma',
         title: 'Bố trí cẩu tháp hạ xe kính 10+10mm tầng 18 Tháp A',
-        sender: 'Nhà thầu phụ Bản Việt', rawSender: 'Nhà thầu phụ Bản Việt', groupId: null,
+        sender: 'Nhóm Zalo Bản Việt', rawSender: 'Nhóm Zalo Bản Việt', responder: 'Trần Minh Hiếu', groupId: null,
         avatars: ['BV', 'SB'], labels: ['Zalo', 'Gấp'], time: '12:41', due: '14:15 Hôm nay', dueType: 'overdue',
         desc: 'Xe kính cường lực 10+10mm tầng 18 (Tháp A) đã rời nhà máy.', checklist: [], comments: [], attachments: 1, link: '#'
       }
     ];
-
-    const DEFAULT_AI_PROMPT =
-      'Bạn là trợ lý điều hành công trường dự án GMA / E&C (Tháp A, B1, B2, Khối đế; nhà thầu Bản Việt, HGT, Việt Anh, Nhật Khoa, Thái Long).\n' +
-      'Hãy tóm tắt báo cáo cuối ngày thành 4 mục ngắn gọn bằng tiếng Việt: (1) Việc gấp/chờ duyệt, (2) Tiến độ/nghiệm thu/vật tư, (3) Tồn đọng/rủi ro, (4) Đề xuất ca tiếp theo.\n' +
-      'Bỏ qua tin chào hỏi (Hi, Có ai k), sticker và event thô sendBubbleMessage. Không bịa số liệu.';
 
     let allCards = [...SAMPLE_CARDS];
     let cards = [...SAMPLE_CARDS];
@@ -613,6 +628,7 @@
     let isStarred = false;
     let draftGroupRules = {};
     let lastAiAnswer = '';
+    let groupSameIdEnabled = localStorage.getItem('gma_group_same_id') !== '0';
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -633,9 +649,96 @@
       }, 2600);
     }
 
-    // ==============================================
-    // QUẢN LÝ DỰ ÁN & TAB RIÊNG
-    // ==============================================
+    function extractResponder(rowOrCard) {
+      if (rowOrCard && typeof rowOrCard === 'object') {
+        const direct = rowOrCard.responder || rowOrCard.sender_name || rowOrCard.author || rowOrCard.reply_by || rowOrCard.user_name || '';
+        if (String(direct).trim()) return String(direct).trim();
+      }
+      const text = typeof rowOrCard === 'string' ? rowOrCard : String(rowOrCard?.title || rowOrCard?.desc || '');
+      const mentionMatch = text.match(/@([^\s,.:;!?()[\]]+(?:\s+[^\s,.:;!?()[\]]+){0,3})/);
+      if (mentionMatch) return mentionMatch[1].trim();
+      const prefixMatch = text.match(/^([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+){1,3})\s*:/);
+      if (prefixMatch) return prefixMatch[1].trim();
+      return '';
+    }
+
+    function syncGroupSameIdButton() {
+      const btn = document.getElementById('group-same-id-btn');
+      if (!btn) return;
+      btn.textContent = groupSameIdEnabled ? 'Gom cùng ID: Bật' : 'Gom cùng ID: Tắt';
+      btn.className = groupSameIdEnabled
+        ? 'h-7 px-2.5 rounded-[4px] bg-white text-[#172b4d] text-[11px] font-semibold cursor-pointer transition-colors'
+        : 'h-7 px-2.5 rounded-[4px] bg-white/20 hover:bg-white/30 text-white text-[11px] font-semibold cursor-pointer transition-colors';
+    }
+
+    window.toggleGroupSameId = () => {
+      groupSameIdEnabled = !groupSameIdEnabled;
+      localStorage.setItem('gma_group_same_id', groupSameIdEnabled ? '1' : '0');
+      syncGroupSameIdButton();
+      renderAll();
+      showToast(groupSameIdEnabled ? 'Đã bật gom thẻ cùng ID vào 1 ô' : 'Đã tắt gom thẻ cùng ID');
+    };
+
+    function getCardGroupKey(card) {
+      const gid = card.groupId || extractGroupId(card.rawSender || card.sender);
+      return String(gid || card.id || '').trim();
+    }
+
+    function groupCardsById(list, sameColumnOnly = true) {
+      if (!groupSameIdEnabled) {
+        return list.map(c => ({
+          ...c,
+          _groupCount: 1,
+          _groupedMembers: [c],
+          _groupedMessages: [{
+            id: c.id,
+            text: String(c.title || c.desc || '').trim(),
+            responder: c.responder || extractResponder(c),
+            time: c.time || ''
+          }]
+        }));
+      }
+      const map = new Map();
+      for (const c of list) {
+        const baseKey = getCardGroupKey(c);
+        const key = sameColumnOnly ? `${c.col || 'today'}::${baseKey}` : baseKey;
+        const msgText = String(c.title || c.desc || '').trim();
+        const responder = c.responder || extractResponder(c);
+
+        if (!map.has(key)) {
+          map.set(key, {
+            ...c,
+            _groupKey: baseKey,
+            _groupCount: 1,
+            _groupedMembers: [c],
+            _groupedMessages: msgText ? [{ id: c.id, text: msgText, responder, time: c.time || '' }] : []
+          });
+        } else {
+          const g = map.get(key);
+          g._groupCount += 1;
+          g._groupedMembers.push(c);
+
+          if (msgText && !g._groupedMessages.some(m => m.text === msgText && m.time === (c.time || ''))) {
+            g._groupedMessages.push({ id: c.id, text: msgText, responder, time: c.time || '' });
+          }
+
+          g.labels = Array.from(new Set([...(g.labels || []), ...(c.labels || [])]));
+          g.avatars = Array.from(new Set([...(g.avatars || []), ...(c.avatars || [])])).slice(0, 3);
+          if (!g.projectId && c.projectId) g.projectId = c.projectId;
+          if (c.dueType === 'overdue') { g.dueType = 'overdue'; g.due = c.due; }
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    function findCardOrGroupById(id) {
+      const key = String(id);
+      const grouped = groupCardsById(cards, true);
+      const g = grouped.find(item => String(item.id) === key || item._groupedMembers?.some(m => String(m.id) === key));
+      if (g) return g;
+      return cards.find(c => String(c.id) === key) || null;
+    }
+
     function getProjects() {
       try {
         const list = JSON.parse(localStorage.getItem('gma_projects') || 'null');
@@ -644,9 +747,7 @@
       return [...DEFAULT_PROJECTS];
     }
 
-    function setProjects(list) {
-      localStorage.setItem('gma_projects', JSON.stringify(list));
-    }
+    function setProjects(list) { localStorage.setItem('gma_projects', JSON.stringify(list)); }
 
     function getCardProjectMap() {
       try { return JSON.parse(localStorage.getItem('gma_card_projects') || '{}') || {}; }
@@ -780,16 +881,11 @@
       showToast('Đã xóa tab dự án');
     };
 
-    // ==============================================
-    // ẨN THẺ Ở FRONTEND (KHÔNG ĐỤNG SUPABASE)
-    // ==============================================
     function getHiddenCardIds() {
       try {
         const arr = JSON.parse(localStorage.getItem('gma_hidden_card_ids') || '[]');
         return new Set(Array.isArray(arr) ? arr.map(String) : []);
-      } catch {
-        return new Set();
-      }
+      } catch { return new Set(); }
     }
 
     function addHiddenCardIds(ids) {
@@ -798,9 +894,7 @@
       localStorage.setItem('gma_hidden_card_ids', JSON.stringify([...hidden]));
     }
 
-    function getCardHideKey(card) {
-      return String(card.dbId ?? card.id);
-    }
+    function getCardHideKey(card) { return String(card.dbId ?? card.id); }
 
     function updateRestoreHiddenButton() {
       const btn = document.getElementById('restore-hidden-btn');
@@ -817,9 +911,6 @@
       showToast('Đã khôi phục toàn bộ thẻ đã ẩn');
     };
 
-    // ==============================================
-    // TICK CHỌN & XÓA (ẨN) NHANH
-    // ==============================================
     function syncBulkActionBar() {
       const validIds = new Set(cards.map(c => String(c.id)));
       selectedCardIds = new Set([...selectedCardIds].filter(id => validIds.has(id)));
@@ -838,17 +929,25 @@
       }
     }
 
+    function getMemberIdsForSelection(id) {
+      const groupObj = findCardOrGroupById(id);
+      if (groupObj && Array.isArray(groupObj._groupedMembers) && groupObj._groupedMembers.length > 1) {
+        return groupObj._groupedMembers.map(m => String(m.id));
+      }
+      return [String(id)];
+    }
+
     window.toggleSelectCard = (id, checked) => {
-      const key = String(id);
-      if (checked) selectedCardIds.add(key); else selectedCardIds.delete(key);
+      const ids = getMemberIdsForSelection(id);
+      ids.forEach(k => checked ? selectedCardIds.add(k) : selectedCardIds.delete(k));
       renderAll();
     };
     window.selectAllVisibleCards = () => { getFilteredCards().forEach(c => selectedCardIds.add(String(c.id))); renderAll(); };
     window.clearSelectedCards = () => { selectedCardIds.clear(); renderAll(); };
     window.toggleTableSelectAll = (checked) => {
-      const visible = getFilteredCards();
-      if (checked) visible.forEach(c => selectedCardIds.add(String(c.id)));
-      else visible.forEach(c => selectedCardIds.delete(String(c.id)));
+      const visible = groupCardsById(getFilteredCards(), true);
+      if (checked) visible.forEach(c => getMemberIdsForSelection(c.id).forEach(k => selectedCardIds.add(k)));
+      else visible.forEach(c => getMemberIdsForSelection(c.id).forEach(k => selectedCardIds.delete(k)));
       renderAll();
     };
 
@@ -862,9 +961,6 @@
       showToast(`Đã ẩn ${targets.length} thẻ trên bảng`);
     };
 
-    // ==============================================
-    // QUẢN LÝ NHÓM ZALO
-    // ==============================================
     function getGroupRules() {
       try { return JSON.parse(localStorage.getItem('gma_group_rules') || '{}') || {}; }
       catch { return {}; }
@@ -966,9 +1062,6 @@
       showToast('Đã lưu & áp dụng cấu hình nhóm');
     };
 
-    // ==============================================
-    // SUPABASE, N8N & AI CONFIG
-    // ==============================================
     function cleanUrl(raw) {
       if (!raw) return '';
       const s = String(raw).trim();
@@ -1023,20 +1116,21 @@
       const labels = [sourceLabel];
       if (row.priority === 'urgent') labels.push('Gấp');
       if (col === 'done') labels.push('Hoàn tất');
-      const rawSender = String(row.sender || sourceLabel);
+      const rawSender = String(row.sender || row.group_name || sourceLabel);
+      const title = String(row.title || row.content || 'Thông báo mới').trim();
+      const responder = extractResponder({ ...row, title });
       const isDone = col === 'done';
       const isUrgent = row.priority === 'urgent' || col === 'action';
       return {
         id: row.external_id || (row.id ? `SB-${row.id}` : `LIVE-${index + 1}`),
         dbId: row.id ?? null, isLive: true, col, source, tab_type: row.tab_type || 'work',
         projectId: row.project_id || '',
-        title: String(row.title || row.content || 'Thông báo mới').trim(),
-        sender: rawSender, rawSender, groupId: extractGroupId(rawSender),
+        title, sender: rawSender, rawSender, responder, groupId: extractGroupId(rawSender),
         avatars: [source === 'erp' ? 'ER' : (source === 'mail' ? 'ML' : 'ZL')],
         labels, time: formatTimeLabel(row.created_at),
         due: isDone ? 'Đã xong' : (isUrgent ? 'Cần xử lý gấp' : 'Hôm nay'),
         dueType: isDone ? 'done' : (isUrgent ? 'overdue' : 'today'),
-        desc: String(row.content || row.description || row.title || '').trim(),
+        desc: String(row.content || row.description || title).trim(),
         checklist: [], comments: [], attachments: 0, link: row.link || row.url || '#'
       };
     }
@@ -1081,9 +1175,6 @@
       } catch {}
     }
 
-    // ==============================================
-    // RENDER KANBAN & TABLE
-    // ==============================================
     function syncSearchClearBtn() {
       const desktopVal = document.getElementById('search-input')?.value || '';
       const clearBtn = document.getElementById('search-clear-btn');
@@ -1104,7 +1195,7 @@
         if (activeFilter === 'work' && c.tab_type !== 'work') return false;
         if ((activeFilter === 'zalo' || activeFilter === 'mail' || activeFilter === 'erp') && c.source !== activeFilter) return false;
         if (q) {
-          return c.title.toLowerCase().includes(q) || c.sender.toLowerCase().includes(q) || String(c.id).toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || getProjectName(c.projectId).toLowerCase().includes(q);
+          return c.title.toLowerCase().includes(q) || c.sender.toLowerCase().includes(q) || (c.responder || '').toLowerCase().includes(q) || String(c.id).toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || getProjectName(c.projectId).toLowerCase().includes(q);
         }
         return true;
       });
@@ -1121,7 +1212,8 @@
       const board = document.getElementById('kanban-view');
       const visible = getFilteredCards();
       board.innerHTML = COLUMNS.map(col => {
-        const listCards = visible.filter(c => c.col === col.id);
+        const rawColCards = visible.filter(c => c.col === col.id);
+        const listCards = groupCardsById(rawColCards, true);
         return `
           <div class="trello-list flex flex-col shrink-0 shadow-sm"
                ondragover="onDragOver(event, this)" ondragleave="onDragLeave(this)" ondrop="onDrop(event, '${col.id}', this)">
@@ -1132,26 +1224,43 @@
             <div class="px-2 pb-1 space-y-2 overflow-y-auto col-scroll flex-1">
               ${listCards.map(c => {
                 const safeId = escapeHtml(c.id);
-                const isSelected = selectedCardIds.has(String(c.id));
+                const memberIds = (c._groupedMembers || [c]).map(m => String(m.id));
+                const isSelected = memberIds.some(mid => selectedCardIds.has(mid));
+                const isGroupedBox = (c._groupCount || 1) > 1;
                 const projBadge = activeProjectId === 'all' && c.projectId
                   ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-[#dfe1e6] text-[#172b4d] text-[10px] font-semibold truncate max-w-[110px]">${escapeHtml(getProjectName(c.projectId))}</span>`
                   : '';
+                const groupBadge = isGroupedBox
+                  ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#e0e7ff] text-[#1e3a8a] text-[10px] font-bold shrink-0">${c._groupCount} tin</span>`
+                  : '';
+                const groupTitle = c.sender || 'Hệ thống';
+
+                const bodyHtml = isGroupedBox
+                  ? `<ul class="grouped-msg-list">${(c._groupedMessages || []).slice(0, 6).map(m => {
+                      const respHtml = m.responder ? `<span class="responder-tag">${escapeHtml(m.responder)}</span>` : '';
+                      return `<li>${respHtml}${escapeHtml(m.text)}${m.time ? ` <span class="text-[#94a3b8] font-mono">(${escapeHtml(m.time)})</span>` : ''}</li>`;
+                    }).join('')}</ul>`
+                  : `<div class="text-[13px] font-medium text-[#172b4d] leading-snug mb-1.5 break-words">
+                      ${c.responder ? `<span class="responder-tag">${escapeHtml(c.responder)}</span>` : ''}${escapeHtml(c.title)}
+                    </div>`;
+
                 return `
                   <article draggable="true" ondragstart="onDragStart(event, '${safeId}')" ondragend="onDragEnd(this)"
                            onclick="openCardModal('${safeId}')"
-                           class="trello-card p-2.5 cursor-pointer select-none ${isSelected ? 'selected' : ''}">
-                    <div class="flex items-start justify-between gap-1.5 mb-1.5">
-                      <div class="flex flex-wrap gap-1 flex-1 min-w-0">
+                           class="trello-card p-2.5 cursor-pointer select-none ${isSelected ? 'selected' : ''} ${isGroupedBox ? 'grouped-card' : ''}">
+                    <div class="flex items-start justify-between gap-1.5 mb-1">
+                      <div class="flex flex-wrap items-center gap-1 flex-1 min-w-0">
                         ${c.labels.map(lbl => `<span title="${escapeHtml(lbl)}" class="inline-flex items-center h-2 min-w-[34px] rounded-full" style="background-color: ${LABEL_COLORS[lbl] || '#6b778c'};"></span>`).join('')}
                         ${projBadge}
+                        ${groupBadge}
                       </div>
                       <input type="checkbox" title="Tick để ẩn nhanh" ${isSelected ? 'checked' : ''}
                              onclick="event.stopPropagation()"
                              onchange="toggleSelectCard('${safeId}', this.checked)"
                              class="w-3.5 h-3.5 shrink-0 cursor-pointer accent-[#0079BF]" />
                     </div>
-                    <div class="text-[13px] font-medium text-[#172b4d] leading-snug mb-1 break-words">${escapeHtml(c.title)}</div>
-                    ${c.sender ? `<div class="text-[11px] text-[#5e6c84] mb-2 truncate" title="${escapeHtml(c.sender)}">${escapeHtml(c.sender)}</div>` : ''}
+                    <div class="text-[11.5px] font-bold text-[#0f172a] mb-1 truncate" title="${escapeHtml(groupTitle)}">${escapeHtml(groupTitle)}</div>
+                    ${bodyHtml}
                     <div class="flex items-center justify-between gap-2 pt-0.5">
                       <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] text-[11px] font-medium ${dueBadgeClass(c.dueType)}">${escapeHtml(c.due || '')}</span>
                       <div class="flex -space-x-1 shrink-0">
@@ -1178,14 +1287,21 @@
     }
 
     function renderTable() {
-      const visible = getFilteredCards();
+      const visible = groupCardsById(getFilteredCards(), true);
       document.getElementById('table-count').textContent = `${visible.length} thẻ thông báo`;
       const tbody = document.getElementById('table-tbody');
       tbody.innerHTML = visible.map(c => {
         const colName = COLUMNS.find(x => x.id === c.col)?.title || c.col;
         const srcColor = c.source === 'zalo' ? '#0079BF' : (c.source === 'mail' ? '#EB5A46' : '#C377E0');
         const safeId = escapeHtml(c.id);
-        const isSelected = selectedCardIds.has(String(c.id));
+        const memberIds = (c._groupedMembers || [c]).map(m => String(m.id));
+        const isSelected = memberIds.some(mid => selectedCardIds.has(mid));
+        const countBadge = (c._groupCount || 1) > 1
+          ? ` <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#e0e7ff] text-[#1e3a8a] text-[10px] font-bold">${c._groupCount} tin</span>`
+          : '';
+        const respBadge = c.responder
+          ? `<span class="responder-tag">${escapeHtml(c.responder)}</span>`
+          : '';
         return `
           <tr onclick="openCardModal('${safeId}')" class="hover:bg-[#f4f5f7] cursor-pointer ${isSelected ? 'bg-[#f0f7ff]' : ''}">
             <td class="py-2.5 px-3 text-center" onclick="event.stopPropagation()">
@@ -1194,8 +1310,8 @@
             <td class="py-2.5 px-3 font-mono text-xs text-[#5e6c84]">${escapeHtml(c.time)}</td>
             <td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-[#ebecf0] text-[#172b4d] text-[11px] font-semibold">${escapeHtml(getProjectName(c.projectId))}</span></td>
             <td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold text-white" style="background-color:${srcColor}">${c.source === 'erp' ? 'ERP-Clone' : (c.source === 'mail' ? 'Mail' : 'Zalo')}</span></td>
-            <td class="py-2.5 px-3 font-medium text-[#172b4d]">${escapeHtml(c.sender)}</td>
-            <td class="py-2.5 px-3"><div class="font-semibold text-[#172b4d]">${escapeHtml(c.title)}</div><div class="text-xs text-[#5e6c84] line-clamp-1">${escapeHtml(c.desc)}</div></td>
+            <td class="py-2.5 px-3 font-semibold text-[#172b4d]">${escapeHtml(c.sender)}</td>
+            <td class="py-2.5 px-3"><div class="font-semibold text-[#172b4d]">${respBadge}${escapeHtml(c.title)}${countBadge}</div><div class="text-xs text-[#5e6c84] line-clamp-1">${escapeHtml(c.desc)}</div></td>
             <td class="py-2.5 px-3 text-xs font-medium text-[#42526e]">${escapeHtml(colName)}</td>
             <td class="py-2.5 px-3 text-right"><button type="button" onclick="event.stopPropagation(); openCardModal('${safeId}')" class="px-2 py-1 rounded bg-[#ebecf0] text-[11px] font-semibold cursor-pointer">Mở</button></td>
           </tr>
@@ -1203,7 +1319,6 @@
       }).join('');
     }
 
-    // Handlers
     window.toggleInlineAdd = (colId, show) => {
       document.getElementById(`add-form-${colId}`).classList.toggle('hidden', !show);
       document.getElementById(`add-btn-${colId}`).classList.toggle('hidden', show);
@@ -1217,7 +1332,7 @@
       allCards.unshift({
         id: `GMA-${101 + allCards.length}`, col: colId, source: colId === 'erp' ? 'erp' : 'zalo', tab_type: 'work',
         projectId: projId,
-        title, sender: 'Ghi chú điều hành', rawSender: 'Ghi chú điều hành', groupId: null, avatars: ['SB'],
+        title, sender: 'Ghi chú điều hành', rawSender: 'Ghi chú điều hành', responder: 'SB', groupId: null, avatars: ['SB'],
         labels: [colId === 'erp' ? 'ERP-Clone' : 'Zalo'], time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
         due: colId === 'done' ? 'Đã xong' : 'Hôm nay', dueType: colId === 'done' ? 'done' : 'today',
         desc: '', checklist: [], comments: [], attachments: 0, link: '#'
@@ -1231,22 +1346,34 @@
     window.onDrop = (e, colId, colEl) => {
       e.preventDefault(); colEl.classList.remove('drag-over');
       const id = draggedId || e.dataTransfer.getData('text/plain'); draggedId = null;
-      const card = allCards.find(c => String(c.id) === String(id));
-      if (!card || card.col === colId) return;
-      card.col = colId;
-      if (colId === 'done') { card.dueType = 'done'; card.due = 'Đã xong'; }
-      rebuildVisibleCardsFromAll(); renderAll(); syncCardColumnToSupabase(card, colId);
+      const groupObj = findCardOrGroupById(id);
+      const members = groupObj?._groupedMembers || allCards.filter(c => String(c.id) === String(id));
+      if (!members.length) return;
+      let moved = 0;
+      members.forEach(m => {
+        const card = allCards.find(c => String(c.id) === String(m.id));
+        if (!card || card.col === colId) return;
+        card.col = colId;
+        if (colId === 'done') { card.dueType = 'done'; card.due = 'Đã xong'; }
+        syncCardColumnToSupabase(card, colId);
+        moved += 1;
+      });
+      if (!moved) return;
+      rebuildVisibleCardsFromAll(); renderAll();
     };
 
     window.openCardModal = (id) => {
-      const c = cards.find(x => String(x.id) === String(id)); if (!c) return;
+      const c = findCardOrGroupById(id); if (!c) return;
       activeCardId = c.id;
       document.getElementById('modal-title-input').value = c.title;
       document.getElementById('modal-col-select').value = c.col;
       populateProjectSelect(document.getElementById('modal-project-select'), c.projectId || '');
-      document.getElementById('modal-id-badge').textContent = c.id;
-      document.getElementById('modal-desc').value = c.desc;
+      document.getElementById('modal-id-badge').textContent = (c._groupCount || 1) > 1 ? `${c.id} (${c._groupCount} tin)` : c.id;
+      document.getElementById('modal-desc').value = (c._groupCount || 1) > 1
+        ? (c._groupedMessages || []).map(m => `[${m.time || '--:--'}] ${m.responder ? m.responder + ': ' : ''}${m.text}`).join('\n')
+        : c.desc;
       document.getElementById('modal-sender').textContent = c.sender;
+      document.getElementById('modal-responder').textContent = c.responder || '—';
       document.getElementById('modal-time').textContent = c.time;
       document.getElementById('modal-due').textContent = c.due || 'Chưa đặt';
       document.getElementById('modal-labels').innerHTML = c.labels.map(lbl => `<span class="px-2.5 py-0.5 rounded text-xs font-semibold text-white" style="background-color:${LABEL_COLORS[lbl] || '#6b778c'}">${escapeHtml(lbl)}</span>`).join('');
@@ -1254,15 +1381,17 @@
       const m = document.getElementById('card-modal'); m.classList.remove('hidden'); m.classList.add('flex');
     };
     function renderModalChecklistAndComments(c) {
-      const doneCount = c.checklist.filter(x => x.done).length;
-      document.getElementById('modal-check-progress').textContent = `${doneCount}/${c.checklist.length}`;
-      document.getElementById('modal-checklist').innerHTML = c.checklist.map((item, idx) => `
+      const checklist = c.checklist || [];
+      const comments = c.comments || [];
+      const doneCount = checklist.filter(x => x.done).length;
+      document.getElementById('modal-check-progress').textContent = `${doneCount}/${checklist.length}`;
+      document.getElementById('modal-checklist').innerHTML = checklist.map((item, idx) => `
         <label class="flex items-center gap-2 p-1.5 rounded bg-white border border-[#dfe1e6] cursor-pointer text-xs">
           <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleModalCheck(${idx}, this.checked)" class="w-3.5 h-3.5 cursor-pointer" />
           <span class="${item.done ? 'line-through text-[#5e6c84]' : ''}">${escapeHtml(item.text)}</span>
         </label>
       `).join('');
-      document.getElementById('modal-comments').innerHTML = c.comments.map(cm => `
+      document.getElementById('modal-comments').innerHTML = comments.map(cm => `
         <div class="bg-white border border-[#dfe1e6] rounded px-2.5 py-1.5 text-xs">
           <div class="flex justify-between text-[10px] text-[#5e6c84]"><strong>${escapeHtml(cm.by)}</strong><span>${escapeHtml(cm.time)}</span></div>
           <div>${escapeHtml(cm.text)}</div>
@@ -1271,15 +1400,27 @@
     }
     window.closeCardModal = () => { const m = document.getElementById('card-modal'); m.classList.add('hidden'); m.classList.remove('flex'); activeCardId = null; };
     window.moveModalCardColumn = (newCol) => {
-      const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c) return;
-      c.col = newCol; rebuildVisibleCardsFromAll(); renderAll(); syncCardColumnToSupabase(c, newCol);
+      const groupObj = findCardOrGroupById(activeCardId);
+      const members = groupObj?._groupedMembers || allCards.filter(x => String(x.id) === String(activeCardId));
+      members.forEach(m => {
+        const c = allCards.find(x => String(x.id) === String(m.id));
+        if (!c) return;
+        c.col = newCol;
+        syncCardColumnToSupabase(c, newCol);
+      });
+      rebuildVisibleCardsFromAll(); renderAll();
     };
     window.moveModalCardProject = (newProjId) => {
-      const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c) return;
-      c.projectId = newProjId;
-      setCardProject(getCardHideKey(c), newProjId);
+      const groupObj = findCardOrGroupById(activeCardId);
+      const members = groupObj?._groupedMembers || allCards.filter(x => String(x.id) === String(activeCardId));
+      members.forEach(m => {
+        const c = allCards.find(x => String(x.id) === String(m.id));
+        if (!c) return;
+        c.projectId = newProjId;
+        setCardProject(getCardHideKey(c), newProjId);
+      });
       rebuildVisibleCardsFromAll(); renderAll();
-      showToast(`Đã chuyển thẻ sang dự án "${getProjectName(newProjId)}"`);
+      showToast(`Đã chuyển sang dự án "${getProjectName(newProjId)}"`);
     };
     window.saveModalEdits = () => {
       const c = allCards.find(x => String(x.id) === String(activeCardId)); if (!c) return;
@@ -1290,9 +1431,11 @@
     window.markModalDone = () => { moveModalCardColumn('done'); closeCardModal(); };
     window.openModalLink = () => { const c = cards.find(x => String(x.id) === String(activeCardId)); if (c?.link && /^https?:\/\//.test(c.link)) window.open(c.link, '_blank'); };
     window.deleteModalCard = function() {
-      const c = allCards.find(x => String(x.id) === String(activeCardId));
-      if (c) addHiddenCardIds([getCardHideKey(c)]);
-      selectedCardIds.delete(String(activeCardId));
+      const groupObj = findCardOrGroupById(activeCardId);
+      const members = groupObj?._groupedMembers || allCards.filter(x => String(x.id) === String(activeCardId));
+      const hideKeys = members.map(m => getCardHideKey(m));
+      if (hideKeys.length) addHiddenCardIds(hideKeys);
+      members.forEach(m => selectedCardIds.delete(String(m.id)));
       closeCardModal(); rebuildVisibleCardsFromAll(); renderAll();
       showToast('Đã ẩn thẻ trên bảng');
     };
@@ -1313,13 +1456,11 @@
       input.value = ''; renderModalChecklistAndComments(c); renderAll();
     };
 
-    // ==============================================
-    // AI TÓM TẮT CUỐI NGÀY (1. GỬI CÂU HỎI | 2. AI TRẢ LỜI)
-    // ==============================================
+    // AI Tóm tắt cuối ngày
     function buildAiMarkdown() {
       const target = getFilteredCards();
       const title = activeProjectId === 'all' ? 'Executive Brief (Tất cả dự án)' : `Executive Brief — Dự án: ${getProjectName(activeProjectId)}`;
-      return [`# ${title}`, ...target.map(c => `- [${c.id}] (${c.source.toUpperCase()} | ${c.sender}) ${c.title}${c.desc && c.desc !== c.title ? ' — ' + c.desc : ''}`)].join('\n');
+      return [`# ${title}`, ...target.map(c => `- [${c.id}] (${c.source.toUpperCase()} | ${c.sender}${c.responder ? ' | ' + c.responder : ''}) ${c.title}${c.desc && c.desc !== c.title ? ' — ' + c.desc : ''}`)].join('\n');
     }
 
     function getAiProviderLabel(provider) {
@@ -1328,29 +1469,15 @@
       return 'Webhook n8n';
     }
 
-    window.setAiQuickPrompt = (type) => {
-      const el = document.getElementById('ai-prompt-input');
-      if (type === 'brief') {
-        el.value = DEFAULT_AI_PROMPT;
-      } else if (type === 'urgent') {
-        el.value = 'Liệt kê ngắn gọn các việc gấp hoặc cần xử lý ngay trong ngày, kèm nguồn (Zalo/Mail/ERP) và người gửi/nhóm. Bỏ qua tin chào hỏi và sendBubbleMessage.';
-      } else if (type === 'contractor') {
-        el.value = 'Phân nhóm toàn bộ công việc và thông báo theo từng nhà thầu / nhóm Zalo liên quan, nêu rõ việc đã xong và việc còn tồn đọng.';
-      }
-      el.focus();
-    };
-
     window.openAiSummaryModal = () => {
       const target = getFilteredCards();
       const cfg = getConfig();
       document.getElementById('ai-meta').textContent = isLiveMode ? `Từ ${target.length} thẻ đang hiển thị` : `Dữ liệu mẫu (${target.length} thẻ)`;
-      document.getElementById('ai-provider-badge').textContent = `Kênh: ${getAiProviderLabel(cfg.aiProvider)}`;
-      const promptEl = document.getElementById('ai-prompt-input');
-      if (!promptEl.value.trim()) promptEl.value = DEFAULT_AI_PROMPT;
+      document.getElementById('ai-provider-badge').textContent = getAiProviderLabel(cfg.aiProvider);
       document.getElementById('ai-context-preview').textContent = buildAiMarkdown();
       document.getElementById('ai-status-text').textContent = '';
       if (!lastAiAnswer) {
-        document.getElementById('ai-answer-box').textContent = 'Bấm "Gửi AI Tóm tắt" ở bước 1 để nhận phản hồi từ AI.';
+        document.getElementById('ai-answer-box').textContent = 'Bấm "Gửi AI Tóm tắt" để nhận phản hồi từ AI.';
         document.getElementById('ai-response-meta').textContent = 'Chưa gửi yêu cầu';
       }
       const m = document.getElementById('ai-modal'); m.classList.remove('hidden'); m.classList.add('flex');
@@ -1376,7 +1503,8 @@
 
     window.sendAiSummaryRequest = async () => {
       const cfg = getConfig();
-      const prompt = document.getElementById('ai-prompt-input').value.trim() || DEFAULT_AI_PROMPT;
+      const userQuestion = document.getElementById('ai-prompt-input').value.trim();
+      const effectivePrompt = userQuestion || 'Tóm tắt ngắn gọn các công việc đang hiển thị theo 4 mục: (1) Việc gấp, (2) Tiến độ/nghiệm thu, (3) Tồn đọng, (4) Đề xuất tiếp theo. Bỏ qua tin chào hỏi và sendBubbleMessage.';
       const target = getFilteredCards();
       const markdown = buildAiMarkdown();
       const projectName = activeProjectId === 'all' ? 'Tất cả dự án' : getProjectName(activeProjectId);
@@ -1385,26 +1513,22 @@
       const answerBox = document.getElementById('ai-answer-box');
       const metaEl = document.getElementById('ai-response-meta');
 
-      const fullPrompt = `${prompt}\n\nDự án: ${projectName}\nSố thẻ: ${target.length}\nDữ liệu:\n${markdown}`;
+      const fullPrompt = `${effectivePrompt}\n\nDự án: ${projectName}\nSố thẻ: ${target.length}\nDữ liệu:\n${markdown}`;
 
       sendBtn.disabled = true;
       statusEl.textContent = 'Đang gửi...';
-      answerBox.textContent = 'Đang chờ AI xử lý và trả lời...';
+      answerBox.textContent = 'Đang chờ AI trả lời...';
       metaEl.textContent = `Đang gọi ${getAiProviderLabel(cfg.aiProvider)}`;
 
       try {
         let replyText = '';
-
         if (cfg.aiProvider === 'gemini') {
           if (!cfg.aiKey) throw new Error('Chưa nhập AI API Key cho Gemini trong Cấu hình.');
           const model = cfg.aiModel || 'gemini-2.5-flash';
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.aiKey)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: fullPrompt }] }],
-              generationConfig: { temperature: 0.2, maxOutputTokens: 1200 }
-            })
+            body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 1200 } })
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
@@ -1415,11 +1539,7 @@
           const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.aiKey}` },
-            body: JSON.stringify({
-              model,
-              messages: [{ role: 'user', content: fullPrompt }],
-              temperature: 0.2
-            })
+            body: JSON.stringify({ model, messages: [{ role: 'user', content: fullPrompt }], temperature: 0.2 })
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error?.message || `Groq HTTP ${res.status}`);
@@ -1434,9 +1554,9 @@
               source: 'dashboard',
               project: projectName,
               prompt: fullPrompt,
-              question: prompt,
+              question: userQuestion,
               markdown,
-              cards: target.map(c => ({ id: c.id, source: c.source, sender: c.sender, title: c.title, desc: c.desc, col: c.col, time: c.time }))
+              cards: target.map(c => ({ id: c.id, source: c.source, sender: c.sender, responder: c.responder, title: c.title, desc: c.desc, col: c.col, time: c.time }))
             })
           });
           if (!res.ok) throw new Error(`n8n HTTP ${res.status}`);
@@ -1447,19 +1567,19 @@
         }
 
         if (!replyText || !String(replyText).trim()) {
-          throw new Error('Đã kết nối thành công nhưng phản hồi AI trống. Kiểm tra node Format Note AI / Respond to Webhook.');
+          throw new Error('Phản hồi AI trống. Kiểm tra workflow n8n hoặc API key.');
         }
 
         lastAiAnswer = String(replyText).trim();
         answerBox.textContent = lastAiAnswer;
         const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        metaEl.textContent = `Trả lời lúc ${nowStr} • ${getAiProviderLabel(cfg.aiProvider)}`;
+        metaEl.textContent = `Trả lời lúc ${nowStr}`;
         statusEl.textContent = 'Hoàn tất';
-        showToast('AI đã trả lời tóm tắt');
+        showToast('AI đã trả lời');
       } catch (err) {
         answerBox.textContent = `Lỗi: ${err.message}`;
-        metaEl.textContent = 'Gửi thất bại';
-        statusEl.textContent = 'Lỗi';
+        metaEl.textContent = 'Lỗi';
+        statusEl.textContent = 'Thất bại';
         showToast(err.message);
       } finally {
         sendBtn.disabled = false;
@@ -1469,11 +1589,11 @@
     window.copyAiAnswer = () => {
       const text = lastAiAnswer || document.getElementById('ai-answer-box').textContent || '';
       navigator.clipboard?.writeText(text);
-      showToast('Đã sao chép câu trả lời AI');
+      showToast('Đã sao chép tóm tắt');
     };
     window.copyAiMarkdown = () => {
       navigator.clipboard?.writeText(buildAiMarkdown());
-      showToast('Đã sao chép Markdown thẻ');
+      showToast('Đã sao chép Markdown');
     };
 
     window.setBoardTheme = (hex) => {
@@ -1532,7 +1652,7 @@
       const source = document.getElementById('qa-source').value;
       const projectId = document.getElementById('qa-project').value;
       const sender = document.getElementById('qa-sender').value.trim() || 'Ghi chú điều hành';
-      allCards.unshift({ id: `GMA-${101 + allCards.length}`, col, source, tab_type: 'work', projectId, title, sender, rawSender: sender, groupId: extractGroupId(sender), avatars: ['SB'], labels: [source.toUpperCase()], time: 'Vừa xong', due: 'Hôm nay', dueType: 'today', desc: '', checklist: [], comments: [], attachments: 0, link: '#' });
+      allCards.unshift({ id: `GMA-${101 + allCards.length}`, col, source, tab_type: 'work', projectId, title, sender, rawSender: sender, responder: extractResponder(title) || 'SB', groupId: extractGroupId(sender), avatars: ['SB'], labels: [source.toUpperCase()], time: 'Vừa xong', due: 'Hôm nay', dueType: 'today', desc: '', checklist: [], comments: [], attachments: 0, link: '#' });
       document.getElementById('qa-title').value = ''; closeQuickAddModal(); rebuildVisibleCardsFromAll(); renderAll();
     };
 
@@ -1564,6 +1684,7 @@
 
     const savedTheme = localStorage.getItem('gma_trello_theme');
     if (savedTheme) setBoardTheme(savedTheme);
+    syncGroupSameIdButton();
     rebuildVisibleCardsFromAll();
     renderAll();
     fetchNotificationsFromSupabase(true);
