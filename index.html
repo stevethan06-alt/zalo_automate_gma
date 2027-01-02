@@ -2695,11 +2695,12 @@
           if (state.openColMenuId) { state.openColMenuId = null; renderKanban(); }
           return;
         }
-        if (!inInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          if (e.key.toLowerCase() === 'r') fetchNotificationsFromSupabase(false);
-          if (e.key.toLowerCase() === 'd') window.toggleDebugDrawer();
-        }
-      });
+          if (!inInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const key = (e.key || '').toLowerCase();
+            if (key === 'r') fetchNotificationsFromSupabase(false);
+            if (key === 'd') window.toggleDebugDrawer();
+}
+
 
       // Boot
       const savedTheme = localStorage.getItem(KEYS.theme);
